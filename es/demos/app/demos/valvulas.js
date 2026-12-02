@@ -113,7 +113,7 @@ createDemo({
     const sinus = new THREE.Mesh(new THREE.CylinderGeometry(AR * 1.05, AR * 1.08, AD * 1.4, 36, 1, true), realMat('artery', { color: '#c4978c', side: THREE.DoubleSide, clippingPlanes: [cut] })); sinus.position.y = -AD * .35; aoG.add(sinus);
     valves.aortic = { grp: aoG, mesh: { material: aoMat }, ctr: aoRoot };
     // piel del tórax con los focos
-    const chest = new THREE.Mesh(CH.geo.skin, realMat('skin', { side: THREE.DoubleSide, transparent: true, opacity: .22, depthWrite: false })); chest.renderOrder = 2; scene.add(chest); // piel tenue: deja ver el corazón debajo de los focos
+    const chest = new THREE.Mesh(CH.geo.skin, new THREE.MeshPhysicalMaterial({ color: '#e6bba3', roughness: .55, sheen: .5, sheenColor: new THREE.Color('#ffe1d2'), transparent: true, opacity: .13, depthWrite: false, side: THREE.FrontSide })); chest.renderOrder = 2; { const pre = new THREE.Mesh(CH.geo.skin, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.FrontSide })); pre.renderOrder = 1; chest.add(pre); } /* pasada de profundidad: solo se pinta la superficie más cercana, sin capas apiladas */ scene.add(chest); // piel tenue: deja ver el corazón debajo de los focos
     const sp = CH.geo.skin.attributes.position, tv = V(0, 0, 0);
     const surf = (xmm, zmm) => { const tgt = toT(xmm, -120, zmm); let best = null, bd = 1e9; for (let i = 0; i < sp.count; i++) { tv.fromBufferAttribute(sp, i); const d = (tv.x - tgt.x) ** 2 + (tv.y - tgt.y) ** 2 - tv.z * .02; if (d < bd) { bd = d; best = tv.clone(); } } return best; };
     const markers = {};
