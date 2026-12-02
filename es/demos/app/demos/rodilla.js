@@ -1,5 +1,5 @@
 // Demo: La rodilla como palanca / The knee as a lever — huesos y músculos reales (BodyParts3D)
-import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, holoMesh, glowMat, gridFloor, loadPack, realMat, arrow, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, holoMesh, glowMat, gridFloor, loadPack, realMat, arrow, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const C = { bone: '#f5e9cc', mus: '#ff6b6b', ten: '#f2e6cf', bw: '#fbbf24', quad: '#2dd4bf', pf: '#ff4d6d' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -138,6 +138,9 @@ createDemo({
       const shorts = new THREE.Mesh(shortsG, [cloth, new THREE.MeshPhysicalMaterial({ color: '#18212f', roughness: .75, sheen: .5, sheenColor: new THREE.Color('#4a5d7a'), side: THREE.DoubleSide })]); shorts.castShadow = true; leg.add(shorts); skins.push(shorts);
       const pa = shortsG.attributes.position; skinD.push({ pa, b: Float32Array.from(pa.array), w: new Float32Array(pa.count).fill(1) });
     }
+    // rodilla: recorte recto de muslo y pierna a la altura de la articulación (ver Marcha)
+    { const yc = K.y, shk = SK.geo.shank.attributes.position; SK.geo.shank.setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: shk.count }, (_, i) => shk.getY(i)), 1));
+      addBandCut(skins[0].userData.real.material, -99, yc - .03); addBandCut(skins[1].userData.real.material, yc + .03, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#4a2a20'); }
     const allMuscles = () => [...muscles, ...back, tibA];
     c.state.applyLayer = () => { const L = S.layer, xr = xray.k > .05; skins.forEach((m) => (m.visible = L === 'skin')); allMuscles().forEach((m) => (m.visible = L === 'muscle' || (L === 'skin' && xr))); bones.forEach((m) => (m.visible = L !== 'skin' || xr)); };
     c.state.applyLayer();

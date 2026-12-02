@@ -313,6 +313,29 @@ export function subdivideSmooth(geo) {
     out.set([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca], o); o += 12; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(out, 1)); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
+// Recorta un material en una franja de la altura de reposo (atributo aBy): descarta fragmentos con lo < aBy < hi. Se encadena con un onBeforeCompile existente.
+export function addBandCut(m, lo, hi) {
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, NL = String.fromCharCode(10);
+  m.onBeforeCompile = (sh, r) => { prev?.(sh, r); if (!sh.vertexShader.includes('attribute float aBy;')) sh.vertexShader = 'attribute float aBy;' + NL + 'varying float vBy;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + 'vBy = aBy;');
+    if (!sh.fragmentShader.includes('varying float vBy;')) sh.fragmentShader = 'varying float vBy;' + NL + sh.fragmentShader;
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ` if (vBy > ${lo.toFixed(4)} && vBy < ${hi.toFixed(4)}) discard;`); };
+  m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + `band${lo.toFixed(3)}_${hi.toFixed(3)}`; m.needsUpdate = true;
+}
+// Fundido con trama entre dos mallas que se solapan (muslo/pierna): en la zona yc ± half cada píxel lo pinta solo una de las dos (según un ruido y la altura de
+// reposo aBy), así no hay rendijas ni lucha de profundidad y los bordes irregulares de las mallas quedan ocultos. keepAbove = true para la malla de arriba.
+export function addDitherBlend(m, yc, half, keepAbove) {
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, NL = String.fromCharCode(10);
+  m.onBeforeCompile = (sh, r) => { prev?.(sh, r); if (!sh.vertexShader.includes('attribute float aBy;')) sh.vertexShader = 'attribute float aBy;' + NL + 'varying float vBy;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + 'vBy = aBy;');
+    if (!sh.fragmentShader.includes('varying float vBy;')) sh.fragmentShader = 'varying float vBy;' + NL + sh.fragmentShader;
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ' float dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));' + NL + ` float dt = smoothstep(${(yc - half).toFixed(4)}, ${(yc + half).toFixed(4)}, vBy);` + NL + (keepAbove ? ' if (dn >= dt) discard;' : ' if (dn < dt) discard;')); };
+  m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + `dith${yc.toFixed(3)}_${half.toFixed(3)}_${keepAbove ? 1 : 0}`; m.needsUpdate = true;
+}
+// Las caras traseras de un material (lo que se ve por una rendija) se pintan de un tono oscuro de carne: la grieta se lee como un pliegue de la piel y no como un hueco claro.
+export function addBackfaceTint(m, hex, k = .8) {
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, c = new THREE.Color(hex), NL = String.fromCharCode(10);
+  m.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NL + ` if (!gl_FrontFacing) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}), ${k.toFixed(2)});`); };
+  m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + 'backtint' + hex; m.needsUpdate = true;
+}
 export function seamPairs(ga, gb, eps = 1e-4) {
   const pa = ga.attributes.position, pb = gb.attributes.position, key = (x, y, z) => `${Math.round(x / eps)},${Math.round(y / eps)},${Math.round(z / eps)}`, m = new Map(), A = [], B = [];
   for (let i = 0; i < pa.count; i++) m.set(key(pa.getX(i), pa.getY(i), pa.getZ(i)), i);
