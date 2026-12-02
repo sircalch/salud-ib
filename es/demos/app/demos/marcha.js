@@ -119,7 +119,7 @@ createDemo({
       Object.values(M).flat().forEach((m) => { m.userData.real.material.emissive = new THREE.Color('#b3261c'); });
       // piel con skinning de tres segmentos (muslo, pierna, pie); cada pierna deforma su propia copia
       const geos = ['thigh', 'shank'].map((k) => (mirror ? SK.geo[k].clone() : SK.geo[k]));
-      const skins = geos.map((geo) => mk(leg, geo, '#ffb38a', 'skin', .1, { side: THREE.DoubleSide }));
+      const skins = geos.map((geo) => mk(leg, geo, '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }));
       const skinD = geos.map((geo) => { const pa = geo.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) { const y = b[i * 3 + 1]; const wt = smooth(K.y - .14, K.y + .14, y), wf = (1 - smooth(A.y - .02, A.y + .1, y)) * (1 - wt); w[i * 3] = wt; w[i * 3 + 2] = wf; w[i * 3 + 1] = Math.max(0, 1 - wt - wf); } return { pa, b, w, n, geo }; });
       // short deportivo: copia de la piel del muslo superior y la pelvis, separada 6 mm hacia afuera y deformada igual que la piel.

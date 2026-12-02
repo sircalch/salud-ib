@@ -88,7 +88,7 @@ createDemo({
     const SK = await loadPack('legskin', { center: [-80, -78, 405], scale: 1 / 190 });
     weldBorders(SK.geo.thigh, SK.geo.shank, .06);
     // skinning lineal: cada vértice mezcla la rotación del muslo y de la pierna según su distancia a la rodilla
-    const skins = ['thigh', 'shank'].map((k) => mk(leg, SK.geo[k], '#ffb38a', 'skin', .1, { side: THREE.DoubleSide }));
+    const skins = ['thigh', 'shank'].map((k) => mk(leg, SK.geo[k], '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }));
     const skinD = ['thigh', 'shank'].map((k) => { const pa = SK.geo[k].attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count);
       for (let i = 0; i < pa.count; i++) w[i] = smooth(K.y - .14, K.y + .14, b[i * 3 + 1]); return { pa, b, w }; });
     const va = new THREE.Vector3(), vb = new THREE.Vector3();
@@ -107,25 +107,36 @@ createDemo({
         m.customProgramCacheKey = () => `kcut${lo.toFixed(3)}_${hi.toFixed(3)}_${groin ? 1 : 0}`; m.needsUpdate = true; };
       src.setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: sp.count }, (_, i) => sp.getY(i)), 1));
       src.setAttribute('aBx', new THREE.Float32BufferAttribute(Float32Array.from({ length: sp.count }, (_, i) => sp.getX(i)), 1));
-      cutMat(skins[0].userData.real.material, -99, yT, true);
-      const bins = new Map(), bk = (y) => Math.round(y / .03); for (let i = 0; i < sp.count; i++) { const k = bk(sp.getY(i)); const b = bins.get(k) || [0, 0, 0]; b[0] += sp.getX(i); b[1] += sp.getZ(i); b[2]++; bins.set(k, b); }
-      const map = new Map(), pos = [], byA = [], keep = [], OFF = .034;
-      for (let f = 0; f < ix.length; f += 3) { const ys = [sp.getY(ix[f]), sp.getY(ix[f + 1]), sp.getY(ix[f + 2])]; if (Math.max(...ys) < yS - .02 || Math.min(...ys) > yT + .04) continue;
-        for (let k = 0; k < 3; k++) { const o = ix[f + k]; if (!map.has(o)) { map.set(o, pos.length / 3); const b = bins.get(bk(sp.getY(o))); const dx = sp.getX(o) - b[0] / b[2], dz = sp.getZ(o) - b[1] / b[2], Ln = Math.hypot(dx, dz) || 1; pos.push(sp.getX(o) + dx / Ln * OFF, sp.getY(o), sp.getZ(o) + dz / Ln * OFF); byA.push(sp.getY(o)); } keep.push(map.get(o)); } }
-      shortsG = new THREE.BufferGeometry(); shortsG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); shortsG.setAttribute('aBy', new THREE.Float32BufferAttribute(byA, 1)); shortsG.setAttribute('aBx', new THREE.Float32BufferAttribute(new Float32Array(byA.length), 1)); shortsG.setIndex(keep); shortsG.computeVertexNormals();
-      const cloth = new THREE.MeshPhysicalMaterial({ color: '#1f2a3a', roughness: .72, sheen: .6, sheenColor: new THREE.Color('#5a6f8f'), side: THREE.DoubleSide }); cutMat(cloth, yS, yT, false);
-      const shorts = new THREE.Mesh(shortsG, cloth); shorts.castShadow = true; leg.add(shorts); skins.push(shorts);
+      cutMat(skins[0].userData.real.material, -99, yT - .18 - .015, true);
+        // tubo liso: en cada altura, envolvente convexa del corte de la piel (sin la zona medial de la ingle), separada hacia afuera;
+        // así la tela no copia los bultos del modelo anatómico y el dobladillo queda recto
+        const OFF = .04, NA = 72, yHi = yT - .18, NLV = Math.max(8, Math.round((yHi - yS) / .02) + 1), xMed = 1e9; // la piel medial por encima del dobladillo ya está oculta (ingle): la tela no la envuelve
+        const hullOf = (P) => { P.sort((a2, b2) => a2.x - b2.x || a2.z - b2.z); const cr = (o, a2, b2) => (a2.x - o.x) * (b2.z - o.z) - (a2.z - o.z) * (b2.x - o.x), lo = [], hi = [];
+          for (const q of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+          for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); } return lo.slice(0, -1).concat(hi.slice(0, -1)); };
+        const rays = (H2, c) => Array.from({ length: NA }, (_, j) => { const t = j / NA * Math.PI * 2, dx = Math.cos(t), dz = Math.sin(t); let best = 0;
+          for (let i = 0; i < H2.length; i++) { const p0 = H2[i], p1 = H2[(i + 1) % H2.length], ex = p1.x - p0.x, ez = p1.z - p0.z, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
+            const ox = p0.x - c.x, oz = p0.z - c.z, r = (ox * ez - oz * ex) / den, u = (ox * dz - oz * dx) / den; if (r > 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.max(best, r); } return best; });
+        // eje recto (regresión de los centros por altura) y, para cada altura y ángulo, el radio máximo de la piel; luego dilatar y suavizar
+        const lvY = Array.from({ length: NLV }, (_, k) => yS - .01 + (yHi - yS + .01) * k / (NLV - 1)), pts = [];
+        for (let i = 0; i < sp.count; i++) { const y = sp.getY(i); if (y > yS - .08 && y < yHi + .08 && (sp.getX(i) < xMed || y < yS)) pts.push([sp.getX(i), y, sp.getZ(i)]); }
+        let sy = 0, sx = 0, sz = 0, syy = 0, sxy = 0, szy = 0; for (const q of pts) { sy += q[1]; sx += q[0]; sz += q[2]; syy += q[1] * q[1]; sxy += q[0] * q[1]; szy += q[2] * q[1]; }
+        const nP = pts.length || 1, vy = syy / nP - (sy / nP) ** 2 || 1, kx = (sxy / nP - sx / nP * sy / nP) / vy, kz = (szy / nP - sz / nP * sy / nP) / vy, axc = (y) => ({ x: sx / nP + kx * (y - sy / nP), z: sz / nP + kz * (y - sy / nP) });
+        let R0 = lvY.map(() => new Float32Array(NA));
+        for (const q of pts) { for (let k = 0; k < NLV; k++) { if (Math.abs(q[1] - lvY[k]) > .045) continue; const c = axc(q[1]), dx = q[0] - c.x, dz = q[2] - c.z, j = ((Math.round(Math.atan2(dz, dx) / (Math.PI * 2) * NA) % NA) + NA) % NA; R0[k][j] = Math.max(R0[k][j], Math.hypot(dx, dz)); } }
+        for (const row of R0) { const mx = Math.max(...row); for (let j = 0; j < NA; j++) if (!row[j]) { let l = 1; while (l < NA && !row[(j + l) % NA] && !row[(j - l + NA) % NA]) l++; row[j] = Math.max(row[(j + l) % NA], row[(j - l + NA) % NA]) || mx; } }
+        const dil = R0.map((row, k) => row.map((_, j) => { let m = 0; for (let dk = -3; dk <= 3; dk++) { const kk = Math.min(NLV - 1, Math.max(0, k + dk)); for (let dj = -4; dj <= 4; dj++) m = Math.max(m, R0[kk][(j + dj + NA) % NA]); } return m; }));
+        let Rs = dil; for (let it = 0; it < 8; it++) Rs = Rs.map((row, k) => row.map((v, j) => { const a2 = Rs[Math.max(0, k - 1)][j], b2 = Rs[Math.min(NLV - 1, k + 1)][j]; return (v * 4 + a2 + b2 + row[(j + 1) % NA] + row[(j + NA - 1) % NA]) / 8; }));
+        const lv = lvY.map((y, k) => { const c = axc(y); return { y, c, r: Rs[k].map((v, j) => { const ct = Math.cos(j / NA * Math.PI * 2), lim = ct > .05 ? (MID - .012 - c.x) / ct - OFF : 1e9; return Math.min(Math.max(v, R0[k][j]), Math.max(lim, R0[k][j] * .9)); }) }; }); // la cara interna no cruza la línea media
+        const pos = [], byA = [], keep = [];
+        lv.forEach((L2, k) => { for (let j = 0; j < NA; j++) { const t = j / NA * Math.PI * 2, rr = L2.r[j] + OFF + (k === 0 ? -.006 : 0); pos.push(L2.c.x + Math.cos(t) * rr, L2.y, L2.c.z + Math.sin(t) * rr); byA.push(L2.y); } });
+        for (let k = 0; k < NLV - 1; k++) for (let j = 0; j < NA; j++) { const a2 = k * NA + j, b2 = k * NA + (j + 1) % NA; keep.push(a2, b2, a2 + NA, b2, b2 + NA, a2 + NA); }
+        { const Lt = lv[NLV - 1], ci = pos.length / 3, t0 = (NLV - 1) * NA; pos.push(Lt.c.x, Lt.y, Lt.c.z); byA.push(Lt.y - .001); for (let j = 0; j < NA; j++) keep.push(ci, t0 + (j + 1) % NA, t0 + j); } // tapa del tubo: si el muslo sube, se ve tela y no un hueco
+        shortsG = new THREE.BufferGeometry(); shortsG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); shortsG.setAttribute('aBy', new THREE.Float32BufferAttribute(byA, 1)); shortsG.setAttribute('aBx', new THREE.Float32BufferAttribute(new Float32Array(byA.length), 1)); shortsG.setIndex(keep); shortsG.addGroup(0, (NLV - 1) * NA * 6, 0); shortsG.addGroup((NLV - 1) * NA * 6, NA * 3, 1); shortsG.computeVertexNormals();
+      const cloth = new THREE.MeshPhysicalMaterial({ color: '#1f2a3a', roughness: .72, sheen: .6, sheenColor: new THREE.Color('#5a6f8f'), side: THREE.DoubleSide }); cutMat(cloth, yS, 99, false);
+      const shorts = new THREE.Mesh(shortsG, [cloth, new THREE.MeshPhysicalMaterial({ color: '#18212f', roughness: .75, sheen: .5, sheenColor: new THREE.Color('#4a5d7a'), side: THREE.DoubleSide })]); shorts.castShadow = true; leg.add(shorts); skins.push(shorts);
       const pa = shortsG.attributes.position; skinD.push({ pa, b: Float32Array.from(pa.array), w: new Float32Array(pa.count).fill(1) });
-      // tapa y pretina siguiendo el contorno real a esa altura (giran con el muslo)
-      const ring = []; for (let i = 0; i < pa.count; i++) if (Math.abs(pa.getY(i) - yT) < .03) ring.push({ x: pa.getX(i), z: pa.getZ(i) });
-      if (ring.length > 8) { const pts2 = ring.sort((a2, b2) => a2.x - b2.x || a2.z - b2.z), cr = (o, a2, b2) => (a2.x - o.x) * (b2.z - o.z) - (a2.z - o.z) * (b2.x - o.x), lo = [], hi = [];
-        for (const q of pts2) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-        for (let i = pts2.length - 1; i >= 0; i--) { const q = pts2[i]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
-        const hull = lo.slice(0, -1).concat(hi.slice(0, -1)); const rg = new THREE.CatmullRomCurve3(hull.map((q) => V(q.x, yT - .01, q.z)), true, 'centripetal').getSpacedPoints(96);
-        const plain = new THREE.MeshPhysicalMaterial({ color: '#1f2a3a', roughness: .72, sheen: .6, sheenColor: new THREE.Color('#5a6f8f'), side: THREE.DoubleSide });
-        const c0 = rg.reduce((a2, q) => a2.add(q), V(0, 0, 0)).divideScalar(rg.length);
-        const cap = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(rg.map((q) => new THREE.Vector2(q.x - c0.x, -(q.z - c0.z))))), plain); cap.rotation.x = -Math.PI / 2; cap.position.copy(c0); thigh.add(cap);
-        const band = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rg, true), 120, .032, 8, true), new THREE.MeshPhysicalMaterial({ color: '#141b26', roughness: .6 })); thigh.add(band); skins.push(cap, band); } }
+    }
     const allMuscles = () => [...muscles, ...back, tibA];
     c.state.applyLayer = () => { const L = S.layer, xr = xray.k > .05; skins.forEach((m) => (m.visible = L === 'skin')); allMuscles().forEach((m) => (m.visible = L === 'muscle' || (L === 'skin' && xr))); bones.forEach((m) => (m.visible = L !== 'skin' || xr)); };
     c.state.applyLayer();
