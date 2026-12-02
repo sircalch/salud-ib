@@ -128,36 +128,26 @@ createDemo({
         let yMax = -1e9; for (let i = 0; i < sp.count; i++) yMax = Math.max(yMax, sp.getY(i)); const yT = Math.min(H.y + .2, yMax - .12);
         const bins = new Map(), bk = (y) => Math.round(y / .03);
         for (let i = 0; i < sp.count; i++) { const k = bk(sp.getY(i)); const b = bins.get(k) || [0, 0, 0]; b[0] += sp.getX(i); b[1] += sp.getZ(i); b[2]++; bins.set(k, b); }
-        // tubo liso: en cada altura, envolvente convexa del corte de la piel (sin la zona medial de la ingle), separada hacia afuera;
-        // así la tela no copia los bultos del modelo anatómico y el dobladillo queda recto
-        const OFF = .04, NA = 72, yHi = yT - .18, NLV = Math.max(8, Math.round((yHi - yS) / .02) + 1), xMed = MID - .16; // la piel medial por encima del dobladillo ya está oculta (ingle): la tela no la envuelve
-        const hullOf = (P) => { P.sort((a2, b2) => a2.x - b2.x || a2.z - b2.z); const cr = (o, a2, b2) => (a2.x - o.x) * (b2.z - o.z) - (a2.z - o.z) * (b2.x - o.x), lo = [], hi = [];
-          for (const q of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-          for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); } return lo.slice(0, -1).concat(hi.slice(0, -1)); };
-        const rays = (H2, c) => Array.from({ length: NA }, (_, j) => { const t = j / NA * Math.PI * 2, dx = Math.cos(t), dz = Math.sin(t); let best = 0;
-          for (let i = 0; i < H2.length; i++) { const p0 = H2[i], p1 = H2[(i + 1) % H2.length], ex = p1.x - p0.x, ez = p1.z - p0.z, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
-            const ox = p0.x - c.x, oz = p0.z - c.z, r = (ox * ez - oz * ex) / den, u = (ox * dz - oz * dx) / den; if (r > 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.max(best, r); } return best; });
-        // eje recto (regresión de los centros por altura) y, para cada altura y ángulo, el radio máximo de la piel; luego dilatar y suavizar
-        const lvY = Array.from({ length: NLV }, (_, k) => yS - .01 + (yHi - yS + .01) * k / (NLV - 1)), pts = [];
-        for (let i = 0; i < sp.count; i++) { const y = sp.getY(i); if (y > yS - .08 && y < yHi + .08 && (sp.getX(i) < xMed || y < yS)) pts.push([sp.getX(i), y, sp.getZ(i)]); }
-        let sy = 0, sx = 0, sz = 0, syy = 0, sxy = 0, szy = 0; for (const q of pts) { sy += q[1]; sx += q[0]; sz += q[2]; syy += q[1] * q[1]; sxy += q[0] * q[1]; szy += q[2] * q[1]; }
-        const nP = pts.length || 1, vy = syy / nP - (sy / nP) ** 2 || 1, kx = (sxy / nP - sx / nP * sy / nP) / vy, kz = (szy / nP - sz / nP * sy / nP) / vy, axc = (y) => ({ x: sx / nP + kx * (y - sy / nP), z: sz / nP + kz * (y - sy / nP) });
-        let R0 = lvY.map(() => new Float32Array(NA));
-        for (const q of pts) { for (let k = 0; k < NLV; k++) { if (Math.abs(q[1] - lvY[k]) > .045) continue; const c = axc(q[1]), dx = q[0] - c.x, dz = q[2] - c.z, j = ((Math.round(Math.atan2(dz, dx) / (Math.PI * 2) * NA) % NA) + NA) % NA; R0[k][j] = Math.max(R0[k][j], Math.hypot(dx, dz)); } }
-        for (const row of R0) { const mx = Math.max(...row); for (let j = 0; j < NA; j++) if (!row[j]) { let l = 1; while (l < NA && !row[(j + l) % NA] && !row[(j - l + NA) % NA]) l++; row[j] = Math.max(row[(j + l) % NA], row[(j - l + NA) % NA]) || mx; } }
-        const dil = R0.map((row, k) => row.map((_, j) => { let m = 0; for (let dk = -3; dk <= 3; dk++) { const kk = Math.min(NLV - 1, Math.max(0, k + dk)); for (let dj = -4; dj <= 4; dj++) m = Math.max(m, R0[kk][(j + dj + NA) % NA]); } return m; }));
-        let Rs = dil; for (let it = 0; it < 8; it++) Rs = Rs.map((row, k) => row.map((v, j) => { const a2 = Rs[Math.max(0, k - 1)][j], b2 = Rs[Math.min(NLV - 1, k + 1)][j]; return (v * 4 + a2 + b2 + row[(j + 1) % NA] + row[(j + NA - 1) % NA]) / 8; }));
-        const lv = lvY.map((y, k) => { const c = axc(y); return { y, c, r: Rs[k].map((v, j) => { const ct = Math.cos(j / NA * Math.PI * 2), lim = ct > .05 ? (MID - .012 - c.x) / ct - OFF : 1e9; return Math.min(Math.max(v, R0[k][j]), Math.max(lim, R0[k][j] * .9)); }) }; }); // la cara interna no cruza la línea media
+        // tubo liso: en cada altura, una elipse que contiene la sección real de la piel (caja de los puntos + holgura), suavizada entre alturas.
+        // Sin copiar bultos del modelo, sin pliegues; la cara interna se recorta en la línea media para que las dos piernas no se crucen.
+        const OFF = .04, NA = 72, yHi = yT - .18, NLV = Math.max(8, Math.round((yHi - yS) / .02) + 1), xMax = MID - .012;
+        const lvY = Array.from({ length: NLV }, (_, k) => yS - .01 + (yHi - yS + .01) * k / (NLV - 1)); let E = [];
+        for (let k = 0; k < NLV; k++) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0; for (let i = 0; i < sp.count; i++) { if (Math.abs(sp.getY(i) - lvY[k]) > .05) continue; const x = sp.getX(i), z = sp.getZ(i); if (x > xMax + .15) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); n++; }
+          E.push(n > 6 ? { x0, x1, z0, z1 } : (E[k - 1] || { x0: -.3, x1: .3, z0: -.3, z1: .3 })); }
+        // envolvente: cada borde toma el extremo de las alturas vecinas (±3) y luego se suaviza sin quedar nunca por debajo de la piel
+        E = E.map((e, k) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let d = -3; d <= 3; d++) { const q = E[Math.min(NLV - 1, Math.max(0, k + d))]; x0 = Math.min(x0, q.x0); x1 = Math.max(x1, q.x1); z0 = Math.min(z0, q.z0); z1 = Math.max(z1, q.z1); } return { x0, x1, z0, z1 }; });
+        for (let it = 0; it < 6; it++) E = E.map((e, k) => { const a2 = E[Math.max(0, k - 1)], b2 = E[Math.min(NLV - 1, k + 1)]; return { x0: (a2.x0 + e.x0 * 2 + b2.x0) / 4, x1: (a2.x1 + e.x1 * 2 + b2.x1) / 4, z0: (a2.z0 + e.z0 * 2 + b2.z0) / 4, z1: (a2.z1 + e.z1 * 2 + b2.z1) / 4 }; });
+        const lv = E.map((e, k) => { let x0 = e.x0 - OFF, x1 = Math.min(e.x1 + OFF, xMax); if (x1 - x0 < .2) x0 = x1 - .2; const z0 = e.z0 - OFF, z1 = e.z1 + OFF; return { y: lvY[k], cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, ax: (x1 - x0) / 2 * 1.06, az: (z1 - z0) / 2 * 1.06 }; });
         const pos = [], byA = [], keep = [];
-        lv.forEach((L2, k) => { for (let j = 0; j < NA; j++) { const t = j / NA * Math.PI * 2, rr = L2.r[j] + OFF + (k === 0 ? -.006 : 0); pos.push(L2.c.x + Math.cos(t) * rr, L2.y, L2.c.z + Math.sin(t) * rr); byA.push(L2.y); } });
+        lv.forEach((L2, k) => { for (let j = 0; j < NA; j++) { const t = j / NA * Math.PI * 2, sh = k === 0 ? .985 : 1; pos.push(L2.cx + Math.cos(t) * L2.ax * sh, L2.y, L2.cz + Math.sin(t) * L2.az * sh); byA.push(L2.y); } });
         for (let k = 0; k < NLV - 1; k++) for (let j = 0; j < NA; j++) { const a2 = k * NA + j, b2 = k * NA + (j + 1) % NA; keep.push(a2, b2, a2 + NA, b2, b2 + NA, a2 + NA); }
-        { const Lt = lv[NLV - 1], ci = pos.length / 3, t0 = (NLV - 1) * NA; pos.push(Lt.c.x, Lt.y, Lt.c.z); byA.push(Lt.y - .001); for (let j = 0; j < NA; j++) keep.push(ci, t0 + (j + 1) % NA, t0 + j); } // tapa del tubo: si el muslo sube, se ve tela y no un hueco
+        { const Lt = lv[NLV - 1], ci = pos.length / 3, t0 = (NLV - 1) * NA; pos.push(Lt.cx, Lt.y, Lt.cz); byA.push(Lt.y - .001); for (let j = 0; j < NA; j++) keep.push(ci, t0 + (j + 1) % NA, t0 + j); } // tapa del tubo
         const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('aBy', new THREE.Float32BufferAttribute(byA, 1)); sg.setAttribute('aBx', new THREE.Float32BufferAttribute(new Float32Array(byA.length), 1)); sg.setIndex(keep); sg.addGroup(0, (NLV - 1) * NA * 6, 0); sg.addGroup((NLV - 1) * NA * 6, NA * 3, 1); sg.computeVertexNormals();
         const NL = String.fromCharCode(10);
         const cutMat = (m, lo, hi, groin = false) => { m.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute float aBy;' + NL + 'attribute float aBx;' + NL + 'varying float vBy;' + NL + 'varying float vBx;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + 'vBy = aBy; vBx = aBx;');
           sh.fragmentShader = 'varying float vBy;' + NL + 'varying float vBx;' + NL + sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ` if (vBy < ${lo.toFixed(4)} || vBy > ${hi.toFixed(4)}) discard;` + (groin ? ` if (vBy > ${yS.toFixed(4)} && vBx > ${(MID - .16).toFixed(4)}) discard;` : '')); }; m.customProgramCacheKey = () => `cut${lo.toFixed(3)}_${hi.toFixed(3)}_${groin ? 1 : 0}`; m.needsUpdate = true; };
         const cloth = new THREE.MeshPhysicalMaterial({ color: '#1f2a3a', roughness: .72, sheen: .6, sheenColor: new THREE.Color('#5a6f8f'), side: THREE.DoubleSide }); cutMat(cloth, yS, 99);
-        const shorts = new THREE.Mesh(sg, [cloth, new THREE.MeshStandardMaterial({ color: '#0b0f16', roughness: 1, side: THREE.DoubleSide })]); shorts.castShadow = true; leg.add(shorts);
+        const shorts = new THREE.Mesh(sg, [cloth, new THREE.MeshPhysicalMaterial({ color: '#1a2434', roughness: .78, sheen: .5, sheenColor: new THREE.Color('#4a5d7a'), side: THREE.DoubleSide })]); shorts.castShadow = true; leg.add(shorts);
         shorts.userData.cloth = true; geos.push(sg); skins.push(shorts);
         const pa = sg.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const y = b[i * 3 + 1], wt = smooth(K.y - .14, K.y + .14, y); w[i * 3] = wt; w[i * 3 + 1] = 1 - wt; } skinD.push({ pa, b, w, n, geo: sg }); // mismos pesos que la piel
         // arriba, tela y piel se mezclan con la pelvis (fija): se doblan en la ingle en vez de despegarse de la cintura
@@ -208,7 +198,7 @@ createDemo({
         // faja fija alrededor de la pelvis: tapa el borde del muslo cuando la cadera se flexiona
         { const SC = [.5, .72, .87, .955, .995, 1.005, 1.01, 1.012], levels = [-.1, -.088, -.065, -.035, -.01, 0, .05, .1].map((dy, k) => ring.map((p2) => V(c0.x + (p2.x - c0.x) * SC[k], yT - dy, c0.z + (p2.z - c0.z) * SC[k]))), N = ring.length, pos = [], idx = [];
           levels.forEach((rg) => rg.forEach((p2) => pos.push(p2.x, p2.y, p2.z))); for (let v = 0; v < levels.length - 1; v++) for (let i = 0; i < N; i++) { const a2 = v * N + i, b2 = v * N + (i + 1) % N, c2 = a2 + N, d2 = b2 + N; idx.push(a2, c2, b2, b2, c2, d2); }
-          const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g2.setIndex(idx); g2.computeVertexNormals(); const wm = plain.clone(); wm.side = THREE.BackSide; const waist = new THREE.Mesh(g2, wm); waist.castShadow = true; scene.add(waist); const liner = new THREE.Mesh(g2, new THREE.MeshStandardMaterial({ color: '#0b0f16', roughness: 1, side: THREE.FrontSide })); scene.add(liner); R.skins.push(waist, liner); } } }
+          const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g2.setIndex(idx); g2.computeVertexNormals(); const wm = plain.clone(); wm.side = THREE.BackSide; const waist = new THREE.Mesh(g2, wm); waist.castShadow = true; scene.add(waist); const liner = new THREE.Mesh(g2, new THREE.MeshPhysicalMaterial({ color: '#1a2434', roughness: .8, sheen: .4, sheenColor: new THREE.Color('#4a5d7a'), side: THREE.FrontSide })); scene.add(liner); R.skins.push(waist, liner); } } }
     const { pH, pK0, pA, thigh, shankRaw, foot, M } = R;
     const opp = (x) => (x + 50) % 100; // la otra pierna va medio ciclo desfasada
     const deformSkin = () => { R.deformSkin(); Lf.deformSkin(); };
