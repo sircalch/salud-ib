@@ -189,7 +189,7 @@ createDemo({
     const padR = mkPad(PR, 'R', 0), padL = mkPad(PLft, 'L', -.35);
     // ---- DEA ----
     const aed = new THREE.Group(); scene.add(aed); aed.position.set(-3.3, 0, 1.7); aed.rotation.y = .55;
-    const shell = new THREE.Mesh(roundedBox(2.0, .5, 1.5, .14), realMat('plastic', { color: '#17804a', roughness: .62, clearcoat: .15, clearcoatRoughness: .6 })); shell.position.y = .25; shell.rotation.x = Math.PI / 2; shell.castShadow = true; aed.add(shell);
+    const shell = new THREE.Mesh(roundedBox(2.0, .5, 1.5, .14, 10), realMat('plastic', { color: '#17804a', roughness: .62, clearcoat: .15, clearcoatRoughness: .6 })); shell.position.y = .25; shell.castShadow = true; aed.add(shell);
     const faceP = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.25), new THREE.MeshStandardMaterial({ map: faceTexture(), color: '#c4c9ce', roughness: .8 })); faceP.rotation.x = -Math.PI / 2; faceP.position.y = .505; aed.add(faceP);
     const handle = new THREE.Mesh(new THREE.TorusGeometry(.32, .07, 14, 32, Math.PI), realMat('plasticDark', { color: '#1a1e23' })); handle.position.set(0, .26, -.82); handle.rotation.set(0, 0, 0); aed.add(handle);
     // pantalla

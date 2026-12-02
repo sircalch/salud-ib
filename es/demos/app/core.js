@@ -184,7 +184,7 @@ const PRESETS = {
   fat: { color: '#e3c27a', roughness: .6, sheen: .4, sheenColor: '#fff2c4', bump: 1.2 },
   lung: { color: '#ffffff', tint: ['#a85a64', '#eab0b2', 0], roughness: .78, sheen: .7, sheenColor: '#ffe4e6', bump: 2.2 },
   diaphragm: { color: '#ffffff', tint: ['#7d1f27', '#b8474f', 18], roughness: .5, clearcoat: .3, sheen: .5, sheenColor: '#ff9a9a', bump: 1 },
-  skin: { color: '#ffffff', tint: ['#b98269', '#d8a68e', 3], roughness: .58, sheen: .45, sheenColor: '#f3cdb8', clearcoat: .06, clearcoatRoughness: .5, bump: .35 },
+  skin: { color: '#bd7c62', roughness: .58, sheen: .45, sheenColor: '#f3cdb8', clearcoat: .06, clearcoatRoughness: .5, bump: .12 }, // color liso: el mapa de tinte dejaba zigzags donde la proyección de textura da la vuelta
   nail: { color: '#efcfc4', roughness: .22, clearcoat: 1, bump: .1 },
   bone: { color: '#dccfb0', roughness: .6, clearcoat: .05, bump: .45 },
   cartilage: { color: '#c9b4aa', roughness: .4, clearcoat: .5, bump: .3 },
