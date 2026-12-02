@@ -252,9 +252,10 @@ export function fadeBy(mat, opts) {
   if (opts.above) parts.push(`1.0 - smoothstep(${f(opts.above[0])}, ${f(opts.above[1])}, vFw.y)`);
   if (opts.far) parts.push(`1.0 - smoothstep(${f(opts.far[3])}, ${f(opts.far[4])}, distance(vFw, vec3(${f(opts.far[0])}, ${f(opts.far[1])}, ${f(opts.far[2])})))`);
   const expr = parts.length ? parts.map((p) => `(${p})`).join(' * ') : '1.0';
+  if (opts.alpha) { mat.userData.keepT = true; mat.transparent = true; mat.depthWrite = false; } // desvanecido real (alfa), sin trama
   mat.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec3 vFw;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vFw = (modelMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vFw;' + NL + sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ' float fh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));' + NL + ` if (fh > ${expr}) discard;`); };
-  mat.customProgramCacheKey = () => 'fade' + JSON.stringify(opts); mat.needsUpdate = true; return mat; }
+    sh.fragmentShader = 'varying vec3 vFw;' + NL + (opts.alpha ? sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NL + ` gl_FragColor.a *= ${expr};`) : sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ' float fh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));' + NL + ` if (fh > ${expr}) discard;`)); };
+  mat.customProgramCacheKey = () => 'fade' + JSON.stringify(opts) + (opts.alpha ? 'a' : ''); mat.needsUpdate = true; return mat; }
 export const fadeBelow = (mat, y0, y1) => fadeBy(mat, { below: [y0, y1] });
 export const pillowMat = () => new THREE.MeshPhysicalMaterial({ color: '#b9c4ce', roughness: .9, sheen: .4, sheenRoughness: .7, sheenColor: new THREE.Color('#e8eef3') });
 export function fitSleeve(geo, p0, dir, from, to, o = {}) {
@@ -734,7 +735,7 @@ export function createDemo(cfg) {
       if (reduced) controls.autoRotate = false; // respeta «reducir movimiento»
       controls.update();
       xray.k += ((xrayOn ? 1 : 0) - xray.k) * (1 - Math.exp(-rdt * 6));
-      for (const it of xrayItems) { const m = it.real.material; if (it.base == null) it.base = m.opacity; const op = it.base * (1 - (1 - it.ghost) * xray.k), tr = op < .999 || m.transmission > 0; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = op; m.depthWrite = op > .6; it.real.castShadow = op > .6 && it.base > .9; }
+      for (const it of xrayItems) { const m = it.real.material; if (it.base == null) it.base = m.opacity; const op = it.base * (1 - (1 - it.ghost) * xray.k), tr = op < .999 || m.transmission > 0 || !!m.userData.keepT; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = op; m.depthWrite = op > .6 && !m.userData.keepT; it.real.castShadow = op > .6 && it.base > .9; }
       for (const f of updaters) f(dt, rdt);
       if (!paused && ci >= 0 && !isThumb) {
         const ch = chapters[ci]; lineT += rdt;
