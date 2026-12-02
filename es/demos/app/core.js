@@ -337,6 +337,16 @@ export function addBackfaceTint(m, hex, k = .8) {
   m.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NL + ` if (!gl_FrontFacing) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}), ${k.toFixed(2)});`); };
   m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + 'backtint' + hex; m.needsUpdate = true;
 }
+// Quita las tapas planas internas de una malla (p. ej. la unión de las dos piezas de la aorta): busca la altura con más triángulos horizontales
+// (más de minFaces, y que no sea un extremo de la malla) y los elimina.
+export function removeInternalCaps(geo, minFaces = 80) {
+  const p = geo.attributes.position, ix = geo.index.array, bins = new Map(); geo.computeBoundingBox(); const y0 = geo.boundingBox.min.y, y1 = geo.boundingBox.max.y, H = Math.max(1e-6, y1 - y0), flat = [];
+  for (let f = 0; f < ix.length; f += 3) { const a = ix[f], b = ix[f + 1], c = ix[f + 2], ux = p.getX(b) - p.getX(a), uy = p.getY(b) - p.getY(a), uz = p.getZ(b) - p.getZ(a), vx = p.getX(c) - p.getX(a), vy = p.getY(c) - p.getY(a), vz = p.getZ(c) - p.getZ(a), nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz) || 1;
+    if (Math.abs(ny / L) > .97) { const y = (p.getY(a) + p.getY(b) + p.getY(c)) / 3, k = Math.round((y - y0) / H * 200); bins.set(k, (bins.get(k) || 0) + 1); flat.push([f, k]); } }
+  let best = -1, bc = 0; for (const [k, c] of bins) { const cc = c + (bins.get(k - 1) || 0) + (bins.get(k + 1) || 0); if (k > 4 && k < 196 && cc > bc) { bc = cc; best = k; } }
+  if (best < 0 || bc < minFaces) return geo; const drop = new Set(flat.filter(([, k]) => Math.abs(k - best) <= 1).map(([f]) => f)), keep = []; for (let f = 0; f < ix.length; f += 3) if (!drop.has(f)) keep.push(ix[f], ix[f + 1], ix[f + 2]);
+  geo.setIndex(keep); geo.computeVertexNormals(); return geo;
+}
 export function seamPairs(ga, gb, eps = 1e-4) {
   const pa = ga.attributes.position, pb = gb.attributes.position, key = (x, y, z) => `${Math.round(x / eps)},${Math.round(y / eps)},${Math.round(z / eps)}`, m = new Map(), A = [], B = [];
   for (let i = 0; i < pa.count; i++) m.set(key(pa.getX(i), pa.getY(i), pa.getZ(i)), i);
