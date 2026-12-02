@@ -298,6 +298,21 @@ export function weldBorders(ga, gb, maxDist) {
     if (best >= 0) { pb.setXYZ(j, pa.getX(best), pa.getY(best), pa.getZ(best)); n++; } }
   pb.needsUpdate = true; gb.computeVertexNormals(); return n;
 }
+// Subdivide una malla indexada una vez: cada arista recibe un vértice nuevo (regla de Loop: 3/8 de los extremos + 1/8 de los vértices opuestos;
+// en bordes o aristas no regulares, el punto medio). Los vértices originales no se mueven, así las uniones entre piezas siguen coincidiendo.
+export function subdivideSmooth(geo) {
+  const P = geo.attributes.position, UV = geo.attributes.uv, idx = geo.index.array, nv = P.count, edges = new Map(); // clave: a*nv+b (a<b) → índice del vértice nuevo / caras
+  const key = (a, b) => (a < b ? a * nv + b : b * nv + a), opp = new Map();
+  for (let f = 0; f < idx.length; f += 3) for (let k = 0; k < 3; k++) { const a = idx[f + k], b = idx[f + (k + 1) % 3], c = idx[f + (k + 2) % 3], e = key(a, b); const l = opp.get(e); if (l) l.push(c); else opp.set(e, [c]); }
+  const pos = Array.from(P.array), uv = UV ? Array.from(UV.array) : null; let n = nv;
+  const mid = (a, b) => { const e = key(a, b); let v = edges.get(e); if (v !== undefined) return v; v = n++; edges.set(e, v); const o = opp.get(e), reg = o && o.length === 2;
+    for (let c = 0; c < 3; c++) pos.push(reg ? .375 * (P.array[a * 3 + c] + P.array[b * 3 + c]) + .125 * (P.array[o[0] * 3 + c] + P.array[o[1] * 3 + c]) : .5 * (P.array[a * 3 + c] + P.array[b * 3 + c]));
+    if (uv) for (let c = 0; c < 2; c++) uv.push(.5 * (UV.array[a * 2 + c] + UV.array[b * 2 + c])); return v; };
+  const out = new Uint32Array(idx.length * 4);
+  for (let f = 0, o = 0; f < idx.length; f += 3) { const a = idx[f], b = idx[f + 1], c = idx[f + 2], ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+    out.set([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca], o); o += 12; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(out, 1)); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
 export function seamPairs(ga, gb, eps = 1e-4) {
   const pa = ga.attributes.position, pb = gb.attributes.position, key = (x, y, z) => `${Math.round(x / eps)},${Math.round(y / eps)},${Math.round(z / eps)}`, m = new Map(), A = [], B = [];
   for (let i = 0; i < pa.count; i++) m.set(key(pa.getX(i), pa.getY(i), pa.getZ(i)), i);

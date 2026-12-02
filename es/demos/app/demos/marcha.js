@@ -1,5 +1,5 @@
 // Demo: Marcha paso a paso / Gait, step by step — pierna real (BodyParts3D) con cinemática normativa de la marcha
-import { createDemo, THREE, seamPairs, fixSeam, weldBorders, holoMesh, gridFloor, loadPack, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, holoMesh, gridFloor, loadPack, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = { bone: '#f5e9cc', mus: '#ff6b6b', hip: '#fbbf24', knee: '#2dd4bf', ankle: '#a78bfa' };
@@ -86,7 +86,7 @@ createDemo({
   async build(c) {
     const { scene } = c;
     const [P, SK, PV] = await Promise.all([loadPack('knee', { center: [-80, -78, 405], scale: 1 / 190 }), loadPack('legskin', { center: [-80, -78, 405], scale: 1 / 190 }), loadPack('pelvis', { center: [-80, -78, 405], scale: 1 / 190 })]);
-    weldBorders(SK.geo.thigh, SK.geo.shank, .06);
+    weldBorders(SK.geo.thigh, SK.geo.shank, .06); SK.geo.thigh = subdivideSmooth(SK.geo.thigh); SK.geo.shank = subdivideSmooth(SK.geo.shank); // una pasada de subdivisión: caras más pequeñas, sin facetas con luz rasante
     const G = P.geo, tmp = V(0, 0, 0);
     const pts = (geo, f) => { const a = geo.attributes.position, o = []; for (let i = 0; i < a.count; i++) { tmp.fromBufferAttribute(a, i); if (f(tmp)) o.push(tmp.clone()); } return o; };
     const avg = (arr) => arr.reduce((s, p) => s.add(p), V(0, 0, 0)).divideScalar(Math.max(1, arr.length));
@@ -168,14 +168,20 @@ createDemo({
         topRing = []; for (let i = 0; i < n; i++) if (Math.abs(b[i * 3 + 1] - (yT - .15)) < .04) topRing.push(V(b[i * 3], yT, b[i * 3 + 2])); }
       const seam = seamPairs(geos[0], geos[1], .004);
       const mT = new THREE.Matrix4(), mS = new THREE.Matrix4(), mF = new THREE.Matrix4(), v1 = V(0, 0, 0), v2 = V(0, 0, 0), v3 = V(0, 0, 0);
+      let frameN = 0;
       const deformSkin = () => {
         leg.updateMatrixWorld(true); const inv = leg.matrixWorld.clone().invert();
         mT.multiplyMatrices(inv, thigh.matrixWorld); mS.multiplyMatrices(inv, shankRaw.matrixWorld); mF.multiplyMatrices(inv, foot.matrixWorld);
-        for (const D of skinD) { const a = D.pa.array, b = D.b, w = D.w; for (let i = 0; i < D.n; i++) {
-          v1.set(b[i * 3], b[i * 3 + 1], b[i * 3 + 2]); v2.copy(v1); v3.copy(v1); v1.applyMatrix4(mT); v2.applyMatrix4(mS); v3.applyMatrix4(mF);
-          a[i * 3] = v1.x * w[i * 3] + v2.x * w[i * 3 + 1] + v3.x * w[i * 3 + 2]; a[i * 3 + 1] = v1.y * w[i * 3] + v2.y * w[i * 3 + 1] + v3.y * w[i * 3 + 2]; a[i * 3 + 2] = v1.z * w[i * 3] + v2.z * w[i * 3 + 1] + v3.z * w[i * 3 + 2];
-            if (D.wp) { const p = D.wp[i]; if (p > 0) for (let q = 0; q < 3; q++) a[i * 3 + q] += (b[i * 3 + q] - a[i * 3 + q]) * p; } }
-          D.pa.needsUpdate = true; D.geo.computeVertexNormals(); }
+        // mezcla lineal de los tres segmentos con las matrices en bruto (sin objetos temporales); las normales se recalculan cada tres cuadros
+        const eT = mT.elements, eS = mS.elements, eF = mF.elements; frameN++;
+        for (const D of skinD) { const a = D.pa.array, b = D.b, w = D.w, wp = D.wp;
+          for (let i = 0, j = 0; i < D.n; i++, j += 3) { const x = b[j], y = b[j + 1], z = b[j + 2], wt = w[j], ws = w[j + 1], wf = w[j + 2]; let ox = 0, oy = 0, oz = 0;
+            if (wt) { ox += wt * (eT[0] * x + eT[4] * y + eT[8] * z + eT[12]); oy += wt * (eT[1] * x + eT[5] * y + eT[9] * z + eT[13]); oz += wt * (eT[2] * x + eT[6] * y + eT[10] * z + eT[14]); }
+            if (ws) { ox += ws * (eS[0] * x + eS[4] * y + eS[8] * z + eS[12]); oy += ws * (eS[1] * x + eS[5] * y + eS[9] * z + eS[13]); oz += ws * (eS[2] * x + eS[6] * y + eS[10] * z + eS[14]); }
+            if (wf) { ox += wf * (eF[0] * x + eF[4] * y + eF[8] * z + eF[12]); oy += wf * (eF[1] * x + eF[5] * y + eF[9] * z + eF[13]); oz += wf * (eF[2] * x + eF[6] * y + eF[10] * z + eF[14]); }
+            if (wp) { const p = wp[i]; if (p > 0) { ox += (x - ox) * p; oy += (y - oy) * p; oz += (z - oz) * p; } }
+            a[j] = ox; a[j + 1] = oy; a[j + 2] = oz; }
+          D.pa.needsUpdate = true; if (frameN % 3 === 0 || D.n < 6000) D.geo.computeVertexNormals(); }
         fixSeam(seam);
       };
       const pose = (x) => { pH.quaternion.setFromAxisAngle(ax, -curve('hip', x) * Math.PI / 180); pK0.quaternion.setFromAxisAngle(ax, curve('knee', x) * Math.PI / 180); pA.quaternion.setFromAxisAngle(ax, -curve('ankle', x) * Math.PI / 180); leg.updateMatrixWorld(true); };
