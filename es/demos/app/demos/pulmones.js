@@ -81,7 +81,7 @@ createDemo({
     // árbol vascular pulmonar real (visible en rayos X): arteria en azul (sangre sin oxígeno), venas en rojo
     const PV = await loadPack('pvessels', { center: [0, -110, 1255], scale: 1 / 70 });
     const pv = new THREE.Group(); torso.add(pv);
-    pv.add(new THREE.Mesh(PV.geo.artery, realMat('vein', { color: '#3f55c8' })), new THREE.Mesh(PV.geo.veins, realMat('artery', { color: '#c43a4a' }))); pv.visible = false;
+    pv.add(new THREE.Mesh(PV.geo.artery, realMat('vein', { color: '#46528c' })), new THREE.Mesh(PV.geo.veins, realMat('artery', { color: '#a3363f' }))); pv.visible = false;
     const dia = mk(G.diaphragm, C.dia, 'diaphragm', { side: THREE.DoubleSide }, .2);
     { const cut = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1.5); dia.userData.real.material.clippingPlanes = [cut]; dia.userData.real.material.clipShadows = true; }
     // centros para deformar
@@ -112,8 +112,8 @@ createDemo({
     alv.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-1.7, 1.25, 0), V(-1.0, .75, .05), bro]), 30, .11, 14, false), realMat('cartilage', { color: '#d9b9b2' })));
     const ends = [V(.15, .62, .38), V(.25, -.12, -.34), V(-.12, -.5, .38)];
     const sacs = [], caps = [];
-    const alvGeo = (r) => { const g = new THREE.IcosahedronGeometry(r, 3), q = g.attributes.position, v = V(0, 0, 0); const k1 = rnd() * 9, k2 = rnd() * 9;
-      for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = 1 + .07 * Math.sin(v.x * 18 + k1) * Math.sin(v.y * 15 + k2) + .05 * Math.sin(v.z * 22 + k1); v.multiplyScalar(n); q.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
+    const alvGeo = (r) => { const g = new THREE.SphereGeometry(r, 40, 28), q = g.attributes.position, v = V(0, 0, 0); const k1 = rnd() * 9, k2 = rnd() * 9;
+      for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = 1 + .07 * Math.sin(v.x * 18 + k1) * Math.sin(v.y * 15 + k2) + .05 * Math.sin(v.z * 22 + k1); v.multiplyScalar(n); q.setXYZ(i, v.x, v.y, v.z); } const nn = g.attributes.normal; for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i).normalize(); nn.setXYZ(i, v.x, v.y, v.z); } return g; }; // normales radiales: sombreado suave y sin costura
     for (const E of ends) {
       const duct = new THREE.CatmullRomCurve3([bro, bro.clone().lerp(E, .5).add(V(0, .05, 0)), E]);
       alv.add(new THREE.Mesh(new THREE.TubeGeometry(duct, 20, .065, 10, false), tissue));
@@ -121,11 +121,12 @@ createDemo({
         const t = .35 + .65 * rnd(); duct.getPointAt(t, tmp); const d = V(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), r = .1 + .07 * rnd();
         const c0 = tmp.clone().addScaledVector(d, .08 + r * .9);
         const m = new THREE.Mesh(alvGeo(r), tissue); m.position.copy(c0); m.castShadow = true; alv.add(m); sacs.push(m);
-        for (let j = 0; j < 4; j++) { // capilares que abrazan el alvéolo
-          const ax = V(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), u0 = V(1, 0, 0).cross(ax).normalize(), w0 = ax.clone().cross(u0), ph = rnd() * 6.28, R = r * 1.04;
-          const pts = Array.from({ length: 14 }, (_, k) => { const a2 = ph + k / 13 * Math.PI * 1.5; return c0.clone().addScaledVector(u0, Math.cos(a2) * R).addScaledVector(w0, Math.sin(a2) * R); });
+        for (let j = 0; j < 5; j++) { // red capilar: caminatas sinuosas sobre la superficie del alvéolo (no círculos máximos)
+          const R = r * 1.03, p0 = V(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), t0 = V(rnd() - .5, rnd() - .5, rnd() - .5); t0.addScaledVector(p0, -t0.dot(p0)).normalize();
+          const pts = []; for (let k = 0; k < 18; k++) { pts.push(c0.clone().addScaledVector(p0, R * (1 + .012 * Math.sin(k * 1.7 + j))));
+            const axis = p0.clone().cross(t0).normalize(); p0.applyAxisAngle(axis, .14); t0.applyAxisAngle(axis, .14); t0.applyAxisAngle(p0, (rnd() - .5) * 1.1); t0.addScaledVector(p0, -t0.dot(p0)).normalize(); }
           const cv = new THREE.CatmullRomCurve3(pts); caps.push(cv);
-          alv.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 28, .011, 6, false), realMat('artery', { color: '#a3192a' })));
+          alv.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 40, .0085, 6, false), realMat('artery', { color: '#9c2a38' })));
         }
       }
     }

@@ -128,7 +128,13 @@ export async function loadPack(name, o = {}) {
     // UV esféricas (para textura de tejido y relieve)
     const ctr = g.boundingSphere.center, uv = new Float32Array(P.nv * 2);
     for (let i = 0; i < P.nv; i++) { const dx = pos[i * 3] - ctr.x, dy = pos[i * 3 + 1] - ctr.y, dz = pos[i * 3 + 2] - ctr.z, r = Math.hypot(dx, dy, dz) || 1; uv[i * 2] = Math.atan2(dz, dx) / (2 * Math.PI) + .5; uv[i * 2 + 1] = Math.acos(dy / r) / Math.PI; }
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    // costura de la proyección: los triángulos que cruzan u = 0/1 repiten sus vértices con u + 1 (la textura es repetible), así no aparecen rayas ni zigzags
+    if (!/skin|thigh|shank/i.test(key)) { const nor = g.attributes.normal.array, ix = idx, ex = new Map(), xp = [], xn = [], xu = []; const ni = new Uint32Array(ix.length);
+      for (let f = 0; f < ix.length; f += 3) { const u0 = uv[ix[f] * 2], u1 = uv[ix[f + 1] * 2], u2 = uv[ix[f + 2] * 2], wrap = Math.max(u0, u1, u2) - Math.min(u0, u1, u2) > .5;
+        for (let k = 0; k < 3; k++) { const v = ix[f + k]; if (wrap && uv[v * 2] < .5) { let n2 = ex.get(v); if (n2 === undefined) { n2 = P.nv + xu.length / 2; ex.set(v, n2); xp.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); xn.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]); xu.push(uv[v * 2] + 1, uv[v * 2 + 1]); } ni[f + k] = n2; } else ni[f + k] = v; } }
+      if (xu.length) { const cat = (a2, b2) => { const o2 = new Float32Array(a2.length + b2.length); o2.set(a2); o2.set(b2, a2.length); return o2; };
+        g.setAttribute('position', new THREE.BufferAttribute(cat(pos, xp), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cat(nor, xn), 3)); g.setAttribute('uv', new THREE.BufferAttribute(cat(uv, xu), 2)); g.setIndex(new THREE.BufferAttribute(ni, 1)); }
+      else g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } else g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     out.geo[key] = g;
   }
   return out;
@@ -168,15 +174,15 @@ function tintTex(c1, c2, streak = 6) {
   g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); _tints[key] = t; return t;
 }
 const PRESETS = {
-  muscle: { color: '#ffffff', tint: ['#5e0f17', '#a8323a', 7], roughness: .4, clearcoat: .65, clearcoatRoughness: .3, sheen: .6, sheenColor: '#ff8a8a', bump: 1.4 },
-  artery: { color: '#a3172b', roughness: .38, clearcoat: .6, clearcoatRoughness: .3, bump: .3 },
-  vein: { color: '#3a3f8c', roughness: .4, clearcoat: .5, bump: .3 },
+  muscle: { color: '#ffffff', tint: ['#5e0f17', '#a8323a', 7], roughness: .48, clearcoat: .35, clearcoatRoughness: .4, sheen: .5, sheenColor: '#ff8a8a', bump: 1.2 },
+  artery: { color: '#9a2a33', roughness: .5, clearcoat: .22, clearcoatRoughness: .45, bump: .25 },
+  vein: { color: '#4a4f86', roughness: .52, clearcoat: .2, clearcoatRoughness: .5, bump: .25 },
   fat: { color: '#e3c27a', roughness: .6, sheen: .4, sheenColor: '#fff2c4', bump: 1.2 },
   lung: { color: '#ffffff', tint: ['#a85a64', '#eab0b2', 0], roughness: .78, sheen: .7, sheenColor: '#ffe4e6', bump: 2.2 },
   diaphragm: { color: '#ffffff', tint: ['#7d1f27', '#b8474f', 18], roughness: .5, clearcoat: .3, sheen: .5, sheenColor: '#ff9a9a', bump: 1 },
   skin: { color: '#ffffff', tint: ['#b98269', '#d8a68e', 3], roughness: .58, sheen: .45, sheenColor: '#f3cdb8', clearcoat: .06, clearcoatRoughness: .5, bump: .35 },
   nail: { color: '#efcfc4', roughness: .22, clearcoat: 1, bump: .1 },
-  bone: { color: '#ffffff', tint: ['#c4b9a0', '#ece5d4', 3], roughness: .62, bump: 1.1 },
+  bone: { color: '#dccfb0', roughness: .6, clearcoat: .05, bump: .45 },
   cartilage: { color: '#c9b4aa', roughness: .4, clearcoat: .5, bump: .3 },
   tendon: { color: '#b3a07f', roughness: .42, sheen: .5, sheenColor: '#efe4cc', bump: .6 },
   plastic: { color: '#b9c0c8', roughness: .55, clearcoat: .25, clearcoatRoughness: .4 },
@@ -214,7 +220,7 @@ export function holoMesh(geo, color, o = {}) {
   if (o.edges !== false) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, o.edgeAngle ?? 28), lineMat(color, o.edgeOpacity ?? .35)); g.add(e); g.userData.edges = e; }
   if (o.wire) { const w = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: o.wire, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(w); }
   g.userData.mat = mesh.material; g.userData.mesh = mesh;
-  if (real) { const holoParts = [...g.children]; g.add(real); g.userData.real = real; xrayItems.push({ real, holoParts, ghost: o.ghost ?? .1 }); holoParts.forEach((h) => (h.visible = xrayOn)); }
+  if (real) { let holoParts = [...g.children]; if (o.noHolo) { holoParts.forEach((h) => g.remove(h)); holoParts = []; } g.add(real); g.userData.real = real; xrayItems.push({ real, holoParts, ghost: o.ghost ?? .1 }); holoParts.forEach((h) => (h.visible = xrayOn)); }
   return g;
 }
 // Manga de tela ajustada a la piel real: anillos del contorno de la piel a lo largo de un eje, con holgura y dobladillo.
@@ -233,30 +239,19 @@ export function pillowGeo(dent = .28) {
     p.setXYZ(i, rx, yy, rz); }
   g.computeVertexNormals(); return g;
 }
-// Cobija sobre caderas y piernas de un paciente acostado (eje del cuerpo = x del mundo; x0 = cintura, x1 = extremo de los pies).
-// Se apoya sobre el tronco (queda por encima) y por debajo de los brazos que descansan encima.
-export function drapeBlanket(skin, { bedTop, x0, x1, zc, hipHalf, torsoHalf, color = '#8497a8' }) {
-  skin.updateMatrixWorld(true);
-  const sp = skin.geometry.attributes.position, w = new THREE.Vector3(), CELL = .09, armLo = new Map(), trunkHi = new Map(), key = (x, z) => Math.round(x / CELL) + ',' + Math.round(z / CELL);
-  let top = -1e9; const dir = Math.sign(x1 - x0) || -1;
-  for (let i = 0; i < sp.count; i++) { w.fromBufferAttribute(sp, i).applyMatrix4(skin.matrixWorld); if ((w.x - x0) * dir < -.3) continue; const arm = Math.abs(w.z - zc) > torsoHalf;
-    if (!arm && (w.x - x0) * dir < 1.6) top = Math.max(top, w.y);
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const k = key(w.x + dx * CELL, w.z + dz * CELL); if (arm) armLo.set(k, Math.min(armLo.get(k) ?? 1e9, w.y)); else trunkHi.set(k, Math.max(trunkHi.get(k) ?? -1e9, w.y)); } }
-  const hHip = Math.max(.3, top - bedTop + .06), NX = 70, NZ = 44, pos = [], idx = [], zw = hipHalf, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const height = (x, z, u) => { const prof = Math.max(0, 1 - (Math.abs(z) / (zw + .05)) ** 2.2), legs = 1 - .14 * Math.exp(-((z / (zw * .28)) ** 2)) * sm(.5, .7, u);
-    const hump = hHip * (1 - .45 * sm(.15, .7, u)) * (1 - sm(.9, 1.05, u)) * Math.pow(prof, .32) * legs;
-    const fold = (.018 * Math.sin(x * 2.3 + Math.sin(z * 3.1) * 1.7) + .01 * Math.sin(x * 5.1 - z * 1.3 + 1.7)) * Math.pow(prof, .5) * (1 - .6 * sm(.6, 1, Math.abs(z) / (zw + .05)));
-    let y = bedTop + .02 + Math.max(hump * 1.06 + .04 * Math.pow(prof, .3) + fold, 0); const kk = key(x, zc + z), th = trunkHi.get(kk), al = armLo.get(kk);
-    if (th !== undefined) y = Math.max(y, th + .035); if (al !== undefined && (th === undefined || al > th + .06)) y = Math.min(y, al - .02); return y; };
-  for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) { const u = i / NX, x = x0 + (x1 - x0) * u, z = (j / NZ - .5) * 2 * (zw + .45); pos.push(x, height(x, z, u), zc + z); }
-  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { const a = i * (NZ + 1) + j, b = a + NZ + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 1, sheen: .3, sheenRoughness: .8, sheenColor: new THREE.Color('#b9c9d6'), side: THREE.DoubleSide });
-  const grp = new THREE.Group(), bl = new THREE.Mesh(g, mat); bl.castShadow = bl.receiveShadow = true; grp.add(bl);
-  const edge = []; for (let j = 0; j <= 44; j++) { const z = (j / 44 - .5) * 2 * (zw + .45); edge.push(new THREE.Vector3(x0 - .02 * dir, height(x0, z, 0) + .03, zc + z)); }
-  const hem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 80, .06, 10), mat); hem.castShadow = true; grp.add(hem);
-  return grp;
-}
+// Disuelve (con trama) un material según su posición en el mundo: los vasos recortados no atraviesan el piso ni terminan en un corte plano ni en puntas rasgadas.
+//   opts.below = [y0, y1]: opaco por encima de y0, desaparece en y1 (< y0).  opts.above = [y0, y1]: opaco por debajo de y0, desaparece en y1 (> y0).
+//   opts.far = [cx, cy, cz, r0, r1]: opaco dentro de r0 del centro, desaparece a r1.
+export function fadeBy(mat, opts) {
+  const NL = String.fromCharCode(10), f = (n) => Number(n).toFixed(3), parts = [];
+  if (opts.below) parts.push(`smoothstep(${f(opts.below[1])}, ${f(opts.below[0])}, vFw.y)`);
+  if (opts.above) parts.push(`1.0 - smoothstep(${f(opts.above[0])}, ${f(opts.above[1])}, vFw.y)`);
+  if (opts.far) parts.push(`1.0 - smoothstep(${f(opts.far[3])}, ${f(opts.far[4])}, distance(vFw, vec3(${f(opts.far[0])}, ${f(opts.far[1])}, ${f(opts.far[2])})))`);
+  const expr = parts.length ? parts.map((p) => `(${p})`).join(' * ') : '1.0';
+  mat.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec3 vFw;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vFw = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vFw;' + NL + sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ' float fh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));' + NL + ` if (fh > ${expr}) discard;`); };
+  mat.customProgramCacheKey = () => 'fade' + JSON.stringify(opts); mat.needsUpdate = true; return mat; }
+export const fadeBelow = (mat, y0, y1) => fadeBy(mat, { below: [y0, y1] });
 export const pillowMat = () => new THREE.MeshPhysicalMaterial({ color: '#b9c4ce', roughness: .9, sheen: .4, sheenRoughness: .7, sheenColor: new THREE.Color('#e8eef3') });
 export function fitSleeve(geo, p0, dir, from, to, o = {}) {
   const d = dir.clone().normalize(), e1 = new THREE.Vector3(1, 0, 0); if (Math.abs(d.x) > .9) e1.set(0, 1, 0); e1.addScaledVector(d, -e1.dot(d)).normalize(); const e2 = d.clone().cross(e1);

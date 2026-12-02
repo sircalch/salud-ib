@@ -1,5 +1,5 @@
 // Demo: El corazón eléctrico / The electric heart — modelo anatómico real (BodyParts3D)
-import { createDemo, THREE, holoMesh, pulseMat, glowMat, pointsMat, gridFloor, sweepTrace, loadPack, xray, BP3D_CREDIT, clamp, smooth, lang } from '../core.js';
+import { createDemo, THREE, fadeBy, holoMesh, pulseMat, glowMat, pointsMat, gridFloor, sweepTrace, loadPack, xray, BP3D_CREDIT, clamp, smooth, lang } from '../core.js';
 
 const C = { vent: '#ff5a6e', elec: '#ffe66d', pulm: '#6f8bff', aorta: '#ff3b5c' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -69,7 +69,7 @@ function slow(c, on) { c.timeScale = on ? .28 : 1; c.state.slowBtn?.setAttribute
 let defibBtn;
 createDemo({
   title: { es: 'El corazón eléctrico', en: 'The electric heart' }, accent: '#ff6b81', bg: '#07060a', bgTop: '#2a1c22', bgMid: '#120c10', fog: .035, floorY: -2.0,
-  camera: chapters[0].cam, thumb: { pos: [1.2, .7, 6.4], target: [0, .2, 0], chapter: 0 }, bloom: { strength: .8, radius: .5, threshold: .3 }, credit: BP3D_CREDIT, sources: { es: 'Secuencia eléctrica cardiaca y ECG simplificados con fines didácticos.', en: 'Simplified cardiac electrical sequence and ECG for teaching.' }, chapters,
+  camera: chapters[0].cam, thumb: { pos: [1.2, .7, 6.4], target: [0, .2, 0], chapter: 0 }, bloom: { strength: .5, radius: .45, threshold: .5 }, credit: BP3D_CREDIT, sources: { es: 'Secuencia eléctrica cardiaca y ECG simplificados con fines didácticos.', en: 'Simplified cardiac electrical sequence and ECG for teaching.' }, chapters,
   action(ui, c, ci) {
     c.state.bpm = ui.metric({ es: 'latidos/min', en: 'beats/min' }, '♥');
     c.state.slowBtn = ui.button({ es: 'Cámara lenta', en: 'Slow motion' }, (v) => slow(c, v), { toggle: true, value: c.timeScale < 1 });
@@ -124,12 +124,12 @@ createDemo({
     const wall = holoMesh(G.wall, C.vent, { real: 'muscle', ghost: .07, opacity: .015, rim: .5, power: 2.6, scan: .04, intensity: .8, edges: false });
     heart.add(wall);
     const add = (geo, color, real, opts = {}, ghost = .08) => { const m = holoMesh(geo, color, { real, realOpts: opts, ghost, opacity: .02, rim: .5, intensity: .8, edges: false }); heart.add(m); return m; };
-    add(G.coronary, C.aorta, 'artery', { color: '#b11d2d' }, .05);
-    add(G.cardiacVeins, C.pulm, 'vein', { color: '#3d4596' }, .05);
-    add(G.aorta, C.aorta, 'artery', { color: '#b8343f' });
-    add(G.pulmArtery, C.pulm, 'vein', { color: '#3f52b3' });
-    add(G.pulmVeins, C.aorta, 'artery', { color: '#a8323e' });
-    add(G.svc, C.pulm, 'vein', { color: '#34408e' }); add(G.ivc, C.pulm, 'vein', { color: '#34408e' });
+    add(G.coronary, C.aorta, 'artery', { color: '#932029' }, .05);
+    add(G.cardiacVeins, C.pulm, 'vein', { color: '#4b4f8a' }, .05);
+    // los vasos grandes se disuelven antes de llegar al piso (en lugar de atravesarlo con un corte plano)
+    const big = (geo, col, kind, fade) => { const m = holoMesh(geo, kind === 'artery' ? C.aorta : C.pulm, { real: kind, realOpts: { color: col }, noHolo: true, ghost: .3, shadow: true }); heart.add(m); fadeBy(m.userData.real.material, fade); return m; }; // sin holograma: en rayos X se ve el propio tejido translúcido, con extremos disueltos
+    big(G.aorta, '#9c3a40', 'artery', { below: [-1.25, -1.9] }); big(G.pulmArtery, '#454f8c', 'vein', { far: [0, .3, 0, 2.0, 2.9] }); big(G.pulmVeins, '#97383f', 'artery', { far: [0, .3, 0, 2.0, 2.9] });
+    big(G.svc, '#3f4577', 'vein', { above: [1.35, 1.9], far: [0, .3, 0, 1.55, 1.95] }); big(G.ivc, '#3f4577', 'vein', { below: [-1.25, -1.9] });
     add(G.valves, '#ffe3c4', 'cartilage', { color: '#d9c7ae' }, .12);
 
     // Sistema de conducción

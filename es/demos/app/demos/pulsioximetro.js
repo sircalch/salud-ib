@@ -159,7 +159,7 @@ createDemo({
     // pantalla del aparato
     const scr = document.createElement('canvas'); scr.width = 512; scr.height = 256; const sg = scr.getContext('2d'); const scrTex = new THREE.CanvasTexture(scr); scrTex.colorSpace = THREE.SRGBColorSpace;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .7), new THREE.MeshBasicMaterial({ map: scrTex, color: '#69737c' }));
-    screen.rotation.x = -Math.PI / 2; screen.position.set(0, 1.096, 0); clip.add(screen);
+    screen.rotation.x = -Math.PI / 2; screen.rotation.z = Math.PI; screen.position.set(0, 1.096, 0); clip.add(screen); // el texto se lee al derecho desde el lado de la muñeca
     // emisores y detector
     const LED_R = V(.75, .56, -.12), LED_I = V(.75, .56, .12), DET = V(.75, -.57, 0);
     const ledR = new THREE.Mesh(new THREE.SphereGeometry(.07, 20, 14), glowMat(C.red)); ledR.position.copy(LED_R); rig.add(ledR);
