@@ -124,7 +124,11 @@ export async function loadPack(name, o = {}) {
       idx = idx instanceof Uint32Array ? new Uint32Array(keep) : new Uint16Array(keep);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+    g.computeVertexNormals();
+    // vértices coincidentes (mallas partidas): se promedian las normales para que no se vea la costura en la iluminación
+    { const nr = g.attributes.normal, grp = new Map(), q = 1 / 1e-4; for (let i = 0; i < P.nv; i++) { const k = Math.round(pos[i * 3] * q) + ',' + Math.round(pos[i * 3 + 1] * q) + ',' + Math.round(pos[i * 3 + 2] * q); const l = grp.get(k); if (l) l.push(i); else grp.set(k, [i]); }
+      for (const l of grp.values()) if (l.length > 1) { let x = 0, y = 0, z = 0; for (const i of l) { x += nr.getX(i); y += nr.getY(i); z += nr.getZ(i); } const m = Math.hypot(x, y, z) || 1; for (const i of l) nr.setXYZ(i, x / m, y / m, z / m); } }
+    g.computeBoundingBox(); g.computeBoundingSphere();
     // UV esféricas (para textura de tejido y relieve)
     const ctr = g.boundingSphere.center, uv = new Float32Array(P.nv * 2);
     for (let i = 0; i < P.nv; i++) { const dx = pos[i * 3] - ctr.x, dy = pos[i * 3 + 1] - ctr.y, dz = pos[i * 3 + 2] - ctr.z, r = Math.hypot(dx, dy, dz) || 1; uv[i * 2] = Math.atan2(dz, dx) / (2 * Math.PI) + .5; uv[i * 2 + 1] = Math.acos(dy / r) / Math.PI; }

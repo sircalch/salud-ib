@@ -48,7 +48,7 @@ const QUIZ = [
 let angSlider;
 createDemo({
   title: { es: 'La rodilla como palanca', en: 'The knee as a lever' }, accent: '#2dd4bf', bg: '#05080a', bgTop: '#1a2629', fog: .03, floorY: -2.25,
-  camera: chapters[0].cam, thumb: { pos: [3.4, .8, 3.4], target: [0, .3, 0], chapter: 0 }, bloom: { strength: .7, radius: .45, threshold: .35 }, credit: BP3D_CREDIT, sources: { es: 'Modelo de palanca simplificado; brazo del tendón rotuliano ≈ 4.5 cm.', en: 'Simplified lever model; patellar tendon moment arm ≈ 4.5 cm.' }, chapters, minDist: 1.5,
+  camera: chapters[0].cam, thumb: { pos: [3.4, .8, 3.4], target: [0, .3, 0], chapter: 0 }, bloom: { strength: .3, radius: .4, threshold: .85 }, credit: BP3D_CREDIT, sources: { es: 'Modelo de palanca simplificado; brazo del tendón rotuliano ≈ 4.5 cm.', en: 'Simplified lever model; patellar tendon moment arm ≈ 4.5 cm.' }, chapters, minDist: 1.5,
   action(ui, c, ci) {
     c.state.mA = ui.metric({ es: 'flexión', en: 'knee bend' }, '°');
     c.state.mQ = ui.metric({ es: 'cuádriceps', en: 'quadriceps' }, { es: '× peso', en: '× body wt' });
