@@ -323,6 +323,31 @@ export function addBandCut(m, lo, hi) {
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ` if (vBy > ${lo.toFixed(4)} && vBy < ${hi.toFixed(4)}) discard;`); };
   m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + `band${lo.toFixed(3)}_${hi.toFixed(3)}`; m.needsUpdate = true;
 }
+// Manga de piel continua sobre una unión de mallas (la rodilla): corta el contorno real por planos horizontales entre yc ± half y teje una
+// sola superficie. En el centro se suaviza (borra grietas y dientes); en los extremos sigue la piel original.
+export function skinSleeve(geos, yc, half, cut, { na = 180, ny = 80, soft = .11, split = true } = {}) {
+  const raw = [];
+  const tris = [];
+  for (const [gi, g] of geos.entries()) { const p = g.attributes.position, ix = g.index.array; for (let f = 0; f < ix.length; f += 3) { const t = [ix[f], ix[f + 1], ix[f + 2]].map((i) => [p.getX(i), p.getY(i), p.getZ(i)]);
+    if (Math.max(t[0][1], t[1][1], t[2][1]) >= yc - half && Math.min(t[0][1], t[1][1], t[2][1]) <= yc + half) tris.push((t.gi = gi, t)); } }
+  const ys = Array.from({ length: ny }, (_, k) => yc - half + 2 * half * k / (ny - 1));
+  const segs = ys.map((y) => { const out = []; for (const t of tris) { if (split && ((t.gi === 0 && y < yc - .04) || (t.gi === 1 && y > yc + .04))) continue; /* arriba manda la malla del muslo, abajo la de la pierna */ const q = []; for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3]; if ((a[1] - y) * (b[1] - y) < 0) { const s = (y - a[1]) / (b[1] - a[1]); q.push([a[0] + (b[0] - a[0]) * s, a[2] + (b[2] - a[2]) * s]); } } if (q.length === 2) out.push(q); } return out; });
+  let C = segs.map((S) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const s of S) for (const [x, z] of s) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return S.length ? [(x0 + x1) / 2, (z0 + z1) / 2] : null; });
+  C = C.map((c, k) => c || C[k - 1] || C.find(Boolean));
+  for (let it = 0; it < 12; it++) C = C.map((c, k) => { const a = C[Math.max(0, k - 1)], b = C[Math.min(ny - 1, k + 1)]; return [(a[0] + 2 * c[0] + b[0]) / 4, (a[1] + 2 * c[1] + b[1]) / 4]; });
+  const R = segs.map((S, k) => { const [cx, cz] = C[k]; const r = Array.from({ length: na }, (_, j) => { const th = j / na * Math.PI * 2, dx = Math.cos(th), dz = Math.sin(th); let best = 0;
+      for (const [a, b] of S) { const ex = b[0] - a[0], ez = b[1] - a[1], den = dx * ez - dz * ex; if (Math.abs(den) < 1e-12) continue; const ax = a[0] - cx, az = a[1] - cz, t = (ax * ez - az * ex) / den, u = (ax * dz - az * dx) / den; if (u >= -1e-4 && u <= 1.0001 && t > best) best = t; } return best; });
+    const ok = r.map((v, j) => [v, j]).filter(([v]) => v > 0);
+    const full = r.map((v, j) => { if (v > 0 || !ok.length) return v; let lo = 1, hi = 1; while (!(r[(j - lo + na) % na] > 0)) lo++; while (!(r[(j + hi) % na] > 0)) hi++; return (r[(j - lo + na) % na] * hi + r[(j + hi) % na] * lo) / (lo + hi); });
+    raw[k] = full; return full.map((_, j) => { const w = []; for (let d = -3; d <= 3; d++) w.push(full[(j + d + na) % na]); return w.sort((a, b) => a - b)[3]; }); });
+  let Sm = R; for (let it = 0; it < 24; it++) Sm = Sm.map((r, k) => r.map((v, j) => (4 * v + Sm[Math.max(0, k - 1)][j] + Sm[Math.min(ny - 1, k + 1)][j] + r[(j + 1) % na] + r[(j - 1 + na) % na]) / 8));
+  let Lt = R; for (let it = 0; it < 3; it++) Lt = Lt.map((r) => r.map((v, j) => (r[(j - 1 + na) % na] + 2 * v + r[(j + 1) % na]) / 4));
+  const pos = [], ix = [];
+  ys.forEach((y, k) => { const d = Math.abs(y - yc), mid = 1 - smooth(soft * .5, soft, d), ends = smooth(soft, cut - .015, d), off = .0007; // holgura constante: si el borde se hunde, su inclinación se ve como una raya
+    for (let j = 0; j < na; j++) { const th = j / na * Math.PI * 2, base = Lt[k][j] + (raw[k][j] - Lt[k][j]) * ends, r = base + (Sm[k][j] - base) * mid + off; pos.push(C[k][0] + Math.cos(th) * r, y, C[k][1] + Math.sin(th) * r); } });
+  for (let k = 0; k < ny - 1; k++) for (let j = 0; j < na; j++) { const a = k * na + j, b = k * na + (j + 1) % na; ix.push(a, a + na, b, b, a + na, b + na); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
 // Fundido con trama entre dos mallas que se solapan (muslo/pierna): en la zona yc ± half cada píxel lo pinta solo una de las dos (según un ruido y la altura de
 // reposo aBy), así no hay rendijas ni lucha de profundidad y los bordes irregulares de las mallas quedan ocultos. keepAbove = true para la malla de arriba.
 export function addDitherBlend(m, yc, half, keepAbove) {
@@ -347,6 +372,24 @@ export function removeInternalCaps(geo, minFaces = 80) {
   let best = -1, bc = 0; for (const [k, c] of bins) { const cc = c + (bins.get(k - 1) || 0) + (bins.get(k + 1) || 0); if (k > 4 && k < 196 && cc > bc) { bc = cc; best = k; } }
   if (best < 0 || bc < minFaces) return geo; const drop = new Set(flat.filter(([, k]) => Math.abs(k - best) <= 1).map(([f]) => f)), keep = []; for (let f = 0; f < ix.length; f += 3) if (!drop.has(f)) keep.push(ix[f], ix[f + 1], ix[f + 2]);
   geo.setIndex(keep); geo.computeVertexNormals(); return geo;
+}
+// Une las piezas encimadas de un vaso (la aorta): recorta la franja yc ± half y teje en cada rama un tubo continuo, todo en la misma geometría.
+// branch(x, z) dice a qué rama pertenece cada triángulo en la zona (0, 1, ...).
+export function bridgeSeam(geo, yc, branches, branch, half = .17) {
+  const p = geo.attributes.position, ix = geo.index.array; geo.computeVertexNormals();
+  const names = Object.keys(geo.attributes), data = names.map((k) => Array.from(geo.attributes[k].array)), size = names.map((k) => geo.attributes[k].itemSize), out = [], made = new Map(); let nv = p.count;
+  const cross = (a, b, y) => { const key = (a < b ? a + '_' + b : b + '_' + a) + '_' + y; let v = made.get(key); if (v !== undefined) return v; v = nv++; made.set(key, v); const t = (y - p.getY(a)) / (p.getY(b) - p.getY(a));
+    names.forEach((k, j) => { for (let c = 0; c < size[j]; c++) data[j].push(data[j][a * size[j] + c] * (1 - t) + data[j][b * size[j] + c] * t); }); return v; };
+  const clip = (tri, y, s) => { const q = []; for (let e = 0; e < 3; e++) { const a = tri[e], b = tri[(e + 1) % 3], ia = (p.getY(a) - y) * s >= 0, ib = (p.getY(b) - y) * s >= 0; if (ia) q.push(a); if (ia !== ib) q.push(cross(a, b, y)); } for (let k = 2; k < q.length; k++) out.push(q[0], q[k - 1], q[k]); };
+  const parts = Array.from({ length: branches }, () => []);
+  for (let f = 0; f < ix.length; f += 3) { const t = [ix[f], ix[f + 1], ix[f + 2]], ys = t.map((i) => p.getY(i));
+    if (Math.max(...ys) <= yc - half || Math.min(...ys) >= yc + half) { out.push(...t); continue; }
+    clip(t, yc + half, 1); clip(t, yc - half, -1);
+    parts[branch((p.getX(t[0]) + p.getX(t[1]) + p.getX(t[2])) / 3, (p.getZ(t[0]) + p.getZ(t[1]) + p.getZ(t[2])) / 3)].push(...t); }
+  for (const part of parts) { if (!part.length) continue; const sub = new THREE.BufferGeometry(); sub.setAttribute('position', p); sub.setIndex(part);
+    const sl = skinSleeve([sub], yc, half + .015, half, { na: 96, ny: 48, soft: .12, split: false }), n = sl.attributes.position.count, base = nv; nv += n;
+    names.forEach((k, j) => { const src = sl.attributes[k]; for (let i = 0; i < n * size[j]; i++) data[j].push(src ? src.array[i] : 0); }); for (const i of sl.index.array) out.push(base + i); }
+  const g = new THREE.BufferGeometry(); names.forEach((k, j) => g.setAttribute(k, new THREE.Float32BufferAttribute(data[j], size[j]))); g.setIndex(out); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
 // Limpieza de vasos recortados: quita trozos sueltos pequeños y guarda en aEdge la distancia de cada vértice al borde abierto (el corte dentado) para disolverlo.
 export function cleanCutVessel(geo, minFaces = 120) {

@@ -1,5 +1,5 @@
 // Demo: Marcha paso a paso / Gait, step by step — pierna real (BodyParts3D) con cinemática normativa de la marcha
-import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, holoMesh, gridFloor, loadPack, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, skinSleeve, holoMesh, gridFloor, loadPack, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = { bone: '#f5e9cc', mus: '#ff6b6b', hip: '#fbbf24', knee: '#2dd4bf', ankle: '#a78bfa' };
@@ -159,7 +159,10 @@ createDemo({
       // rodilla: muslo y pierna se solapan ~10 cm y sus bordes irregulares asomaban al flexionar (dientes y grietas). Cada pieza se recorta con un plano recto
       // a la altura de la articulación: en ese plano los dos tienen el mismo peso de esqueleto, así que se encuentran sin abrirse.
       { const yc = K.y, shk = geos[1].attributes.position; geos[1].setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: shk.count }, (_, i) => shk.getY(i)), 1));
-        addBandCut(skins[0].userData.real.material, -99, yc - .03); addBandCut(skins[1].userData.real.material, yc + .03, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#92604c'); }
+        addBandCut(skins[0].userData.real.material, -99, yc + .19); addBandCut(skins[1].userData.real.material, yc - .19, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#92604c');
+        // la unión se cubre con una sola superficie continua
+        const kg = skinSleeve([geos[0], geos[1]], yc, .2, .19), kn = mk(leg, kg, '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }); kn.userData.real.castShadow = false; addBackfaceTint(kn.userData.real.material, '#92604c'); skins.push(kn);
+        const pa = kg.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const y = b[i * 3 + 1], wt = smooth(K.y - .14, K.y + .14, y); w[i * 3] = wt; w[i * 3 + 1] = 1 - wt; } skinD.push({ pa, b, w, n, geo: kg }); }
       const seam = seamPairs(geos[0], geos[1], .004);
       const mT = new THREE.Matrix4(), mS = new THREE.Matrix4(), mF = new THREE.Matrix4(), v1 = V(0, 0, 0), v2 = V(0, 0, 0), v3 = V(0, 0, 0);
       let frameN = 0;

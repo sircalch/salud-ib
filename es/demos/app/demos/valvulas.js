@@ -1,5 +1,5 @@
 // Demo: Válvulas y ruidos del corazón / Heart valves and sounds — corazón, válvulas y piel reales (BodyParts3D)
-import { createDemo, THREE, removeInternalCaps, cleanCutVessel, fadeEdges, fadeBy, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, fadeEdges, fadeBy, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CEN = [21.5, -121.9, 1237], SC = 1 / 45;
@@ -69,7 +69,7 @@ createDemo({
     const [H, VP, CH] = await Promise.all([
       loadPack('heart', { center: CEN, scale: SC, crop: { aorta: [[-40, -200, 1150], [70, -40, 1360]], ivc: [[-60, -200, 1150], [40, -40, 1260]], pulmArtery: [[-30, -175, 1225], [88, -60, 1345]], pulmVeins: [[-25, -150, 1195], [80, -55, 1290]], svc: box } }),
       loadPack('valves', { center: CEN, scale: SC }), loadPack('body', { center: CEN, scale: SC })]);
-    removeInternalCaps(H.geo.aorta); for (const k of ['aorta', 'pulmArtery', 'pulmVeins', 'svc', 'ivc']) cleanCutVessel(H.geo[k]);
+    removeInternalCaps(H.geo.aorta); H.geo.aorta = bridgeSeam(H.geo.aorta, 1.452, 2, (x, z) => (z < -.65 ? 1 : 0)); for (const k of ['aorta', 'pulmArtery', 'pulmVeins', 'svc', 'ivc']) cleanCutVessel(H.geo[k]);
     const toT = (x, y, z) => V((x - CEN[0]) * SC, (z - CEN[2]) * SC, -(y - CEN[1]) * SC);
     const heart = new THREE.Group(); scene.add(heart);
     // corazón real y opaco, abierto en un corte frontal: se quita la mitad anterior para ver las cuatro válvulas (como una pieza de anatomía)

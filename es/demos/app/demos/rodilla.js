@@ -1,5 +1,5 @@
 // Demo: La rodilla como palanca / The knee as a lever — huesos y músculos reales (BodyParts3D)
-import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, holoMesh, glowMat, gridFloor, loadPack, realMat, arrow, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, skinSleeve, holoMesh, glowMat, gridFloor, loadPack, realMat, arrow, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const C = { bone: '#f5e9cc', mus: '#ff6b6b', ten: '#f2e6cf', bw: '#fbbf24', quad: '#2dd4bf', pf: '#ff4d6d' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -97,7 +97,7 @@ createDemo({
     c.state.skinDeform = (qT, qS) => { const qk = `${qT.x.toFixed(5)},${qT.y.toFixed(5)},${qT.z.toFixed(5)},${qS.x.toFixed(5)},${qS.y.toFixed(5)},${qS.z.toFixed(5)}`; if (qk === lastQ) return; lastQ = qk; for (const D of skinD) { const a = D.pa.array, b = D.b; for (let i = 0; i < D.w.length; i++) {
       va.set(b[i * 3] - K.x, b[i * 3 + 1] - K.y, b[i * 3 + 2] - K.z); vb.copy(va); va.applyQuaternion(qT); vb.applyQuaternion(qS); const w = D.w[i];
       a[i * 3] = K.x + va.x * w + vb.x * (1 - w); a[i * 3 + 1] = K.y + va.y * w + vb.y * (1 - w); a[i * 3 + 2] = K.z + va.z * w + vb.z * (1 - w); } D.pa.needsUpdate = true; }
-      SK.geo.thigh.computeVertexNormals(); SK.geo.shank.computeVertexNormals(); shortsG?.computeVertexNormals(); fixSeam(seam); };
+      SK.geo.thigh.computeVertexNormals(); SK.geo.shank.computeVertexNormals(); shortsG?.computeVertexNormals(); for (const D of skinD) D.geo?.computeVertexNormals(); fixSeam(seam); };
     // short deportivo y corte limpio arriba: la piel del modelo termina irregular en la pelvis
     let shortsG = null;
     { const NL = String.fromCharCode(10), MID = (0 - (-80)) / 190;
@@ -108,7 +108,7 @@ createDemo({
         m.customProgramCacheKey = () => `kcut${lo.toFixed(3)}_${hi.toFixed(3)}_${groin ? 1 : 0}`; m.needsUpdate = true; };
       src.setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: sp.count }, (_, i) => sp.getY(i)), 1));
       src.setAttribute('aBx', new THREE.Float32BufferAttribute(Float32Array.from({ length: sp.count }, (_, i) => sp.getX(i)), 1));
-      cutMat(skins[0].userData.real.material, -99, yT - .18 - .015, true);
+      cutMat(skins[0].userData.real.material, -99, yS + .04, false); // bajo el short no se dibuja piel: así no asoma
         // tubo liso: en cada altura, una elipse que contiene la sección real de la piel (caja de los puntos + holgura), suavizada entre alturas.
         // Sin copiar bultos del modelo, sin pliegues; la cara interna se recorta en la línea media para que las dos piernas no se crucen.
         const OFF = .04, NA = 72, yHi = yT - .18, NLV = Math.max(8, Math.round((yHi - yS) / .02) + 1), xMax = MID - .012;
@@ -125,12 +125,15 @@ createDemo({
         { const Lt = lv[NLV - 1], ci = pos.length / 3, t0 = (NLV - 1) * NA; pos.push(Lt.cx, Lt.y, Lt.cz); byA.push(Lt.y - .001); for (let j = 0; j < NA; j++) keep.push(ci, t0 + (j + 1) % NA, t0 + j); } // tapa del tubo
         shortsG = new THREE.BufferGeometry(); shortsG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); shortsG.setAttribute('aBy', new THREE.Float32BufferAttribute(byA, 1)); shortsG.setAttribute('aBx', new THREE.Float32BufferAttribute(new Float32Array(byA.length), 1)); shortsG.setIndex(keep); shortsG.addGroup(0, (NLV - 1) * NA * 6, 0); shortsG.addGroup((NLV - 1) * NA * 6, NA * 3, 1); shortsG.computeVertexNormals();
       const cloth = new THREE.MeshPhysicalMaterial({ color: '#1f2a3a', roughness: .72, sheen: .6, sheenColor: new THREE.Color('#5a6f8f'), side: THREE.DoubleSide }); cutMat(cloth, yS, 99, false);
-      const shorts = new THREE.Mesh(shortsG, [cloth, new THREE.MeshPhysicalMaterial({ color: '#18212f', roughness: .75, sheen: .5, sheenColor: new THREE.Color('#4a5d7a'), side: THREE.DoubleSide })]); shorts.castShadow = true; leg.add(shorts); skins.push(shorts);
+      const shorts = new THREE.Mesh(shortsG, [cloth, new THREE.MeshStandardMaterial({ color: '#0d131d', roughness: 1, side: THREE.DoubleSide })]); shorts.castShadow = true; leg.add(shorts); skins.push(shorts);
       const pa = shortsG.attributes.position; skinD.push({ pa, b: Float32Array.from(pa.array), w: new Float32Array(pa.count).fill(1) });
     }
     // rodilla: recorte recto de muslo y pierna a la altura de la articulación (ver Marcha)
     { const yc = K.y, shk = SK.geo.shank.attributes.position; SK.geo.shank.setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: shk.count }, (_, i) => shk.getY(i)), 1));
-      addBandCut(skins[0].userData.real.material, -99, yc - .03); addBandCut(skins[1].userData.real.material, yc + .03, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#92604c'); }
+      addBandCut(skins[0].userData.real.material, -99, yc + .19); addBandCut(skins[1].userData.real.material, yc - .19, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#92604c');
+      // la unión se cubre con una sola superficie continua
+      const kg = skinSleeve([SK.geo.thigh, SK.geo.shank], yc, .2, .19), kn = mk(leg, kg, '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }); kn.userData.real.castShadow = false; addBackfaceTint(kn.userData.real.material, '#92604c'); skins.push(kn);
+      const pa = kg.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = smooth(K.y - .14, K.y + .14, b[i * 3 + 1]); skinD.push({ pa, b, w, geo: kg }); }
     const allMuscles = () => [...muscles, ...back, tibA];
     c.state.applyLayer = () => { const L = S.layer, xr = xray.k > .05; skins.forEach((m) => (m.visible = L === 'skin')); allMuscles().forEach((m) => (m.visible = L === 'muscle' || (L === 'skin' && xr))); bones.forEach((m) => (m.visible = L !== 'skin' || xr)); };
     c.state.applyLayer();
@@ -151,7 +154,10 @@ createDemo({
       for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a2 = i * NA + j, b2 = i * NA + (j + 1) % NA; idx.push(a2, b2, a2 + NA, b2, b2 + NA, a2 + NA); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, tendonMat); m.castShadow = true; leg.add(m); return m; };
-    const qt = tendon(.075, .05), pt = tendon(.03, .036);
+    const qt = tendon(.048, .032), pt = tendon(.03, .036);
+    // el tendón del cuádriceps se disuelve hacia arriba, donde se vuelve músculo: sin él no queda una placa cortada en el aire
+    { const p = qt.geometry.attributes.position, col = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) col.set([1, 1, 1, smooth(.04, .6, p.getY(i) + .5)], i * 4);
+      qt.geometry.setAttribute('color', new THREE.BufferAttribute(col, 4)); qt.material = tendonMat.clone(); qt.material.vertexColors = true; qt.material.transparent = true; qt.castShadow = false; }
     const place = (m, a, b) => { m.position.copy(a).lerp(b, .5); const d = b.clone().sub(a); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); };
     // flechas
     const aBW = arrow(C.bw), aQ = arrow(C.quad), aPF = arrow(C.pf); leg.add(aBW, aQ, aPF);

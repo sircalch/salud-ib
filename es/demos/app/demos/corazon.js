@@ -1,5 +1,5 @@
 // Demo: El corazón eléctrico / The electric heart — modelo anatómico real (BodyParts3D)
-import { createDemo, THREE, removeInternalCaps, fadeBy, holoMesh, pulseMat, glowMat, pointsMat, gridFloor, sweepTrace, loadPack, xray, BP3D_CREDIT, clamp, smooth, lang } from '../core.js';
+import { createDemo, THREE, removeInternalCaps, bridgeSeam, fadeBy, holoMesh, pulseMat, glowMat, pointsMat, gridFloor, sweepTrace, loadPack, xray, BP3D_CREDIT, clamp, smooth, lang } from '../core.js';
 
 const C = { vent: '#ff5a6e', elec: '#ffe66d', pulm: '#6f8bff', aorta: '#ff3b5c' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -89,7 +89,7 @@ createDemo({
     const P = await loadPack('heart', { center: [21.5, -121.9, 1237], scale: 1 / 45, crop: { aorta: [[-40, -200, 1150], [70, -40, 1360]], ivc: [[-60, -200, 1150], [40, -40, 1260]], pulmArtery: [[-30, -175, 1225], [88, -60, 1345]], pulmVeins: [[-25, -150, 1195], [80, -55, 1290]], svc: box } });
     const heart = new THREE.Group(); scene.add(heart);
     const G = P.geo;
-    removeInternalCaps(G.aorta); // la aorta del modelo son dos piezas; la de abajo tenía una tapa plana que se veía por dentro del arco
+    removeInternalCaps(G.aorta); G.aorta = bridgeSeam(G.aorta, 1.452, 2, (x, z) => (z < -.65 ? 1 : 0)); // la aorta del modelo son dos piezas; la de abajo tenía una tapa plana que se veía por dentro del arco
 
     // Referencias anatómicas tomadas del propio modelo
     const wallPos = G.wall.attributes.position, nW = wallPos.count;
