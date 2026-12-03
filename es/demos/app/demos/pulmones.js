@@ -75,7 +75,7 @@ createDemo({
     const ribsR = mk(G.ribsR, C.rib, 'bone', {}, .12), ribsL = mk(G.ribsL, C.rib, 'bone', {}, .12);
     mk(G.spine, C.rib, 'bone', {}, .18); mk(G.sternum, C.rib, 'bone', {}, .15);
     const CC = await loadPack('costal', { center: [0, -110, 1255], scale: 1 / 70 }); // cartílagos costales: unen las costillas al esternón
-    mk(CC.geo.manubrium, C.rib, 'bone', {}, .15); // parte alta del esternón
+    mk(CC.geo.sternumEnds, C.rib, 'bone', {}, .15); // manubrio y apófisis xifoides: los dos extremos del esternón
     mk(CC.geo.cartR, '#e0f2f1', 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .2); mk(CC.geo.cartL, '#e0f2f1', 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .2);
     const lungR = mk(G.lungR, C.lung, 'lung', {}, .1), lungL = mk(G.lungL, C.lung, 'lung', {}, .1);
     mk(G.heart, C.heart, 'muscle', {}, .1);
@@ -97,7 +97,7 @@ createDemo({
       deformable(G.diaphragm, (x, y, z, n, out) => { const k = (y - diaBB.min.y) / (diaBB.max.y - diaBB.min.y); out.set(x * (1 + .02 * n), y - .34 * n * (.25 + .75 * k), z); }),
       deformable(G.ribsR, (x, y, z, n, out) => { const k = clamp((y + 2) / 4, 0, 1); out.set(x * (1 + .03 * n * k), y + .04 * n * k, spineZ + (z - spineZ) * (1 + .045 * n * k)); }),
       deformable(G.ribsL, (x, y, z, n, out) => { const k = clamp((y + 2) / 4, 0, 1); out.set(x * (1 + .03 * n * k), y + .04 * n * k, spineZ + (z - spineZ) * (1 + .045 * n * k)); }),
-      ...[G.sternum, CC.geo.manubrium].map((g) => deformable(g, (x, y, z, n, out) => out.set(x, y + .04 * n, spineZ + (z - spineZ) * (1 + .045 * n)))),
+      ...[G.sternum, CC.geo.sternumEnds].map((g) => deformable(g, (x, y, z, n, out) => out.set(x, y + .04 * n, spineZ + (z - spineZ) * (1 + .045 * n)))),
       ...[CC.geo.cartR, CC.geo.cartL].map((g) => deformable(g, (x, y, z, n, out) => { const k = lerp(1, clamp((y + 2) / 4, 0, 1), clamp(Math.abs(x) / 1.3, 0, 1)); out.set(x * (1 + .03 * n * k * clamp(Math.abs(x) / 1.3, 0, 1)), y + .04 * n * k, spineZ + (z - spineZ) * (1 + .045 * n * k)); }))
     ];
     const applyBreath = (n) => { for (const d of D) { const a = d.pa.array, b = d.b; for (let i = 0; i < a.length; i += 3) { d.fn(b[i], b[i + 1], b[i + 2], n, tmp); a[i] = tmp.x; a[i + 1] = tmp.y; a[i + 2] = tmp.z; } d.pa.needsUpdate = true; } };
