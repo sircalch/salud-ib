@@ -194,11 +194,17 @@ createDemo({
     const yoke = new THREE.Mesh(new THREE.BoxGeometry(.35, .14, .22), realMat('plasticDark', { color: '#2a3038' })); yoke.position.copy(pt.localToWorld(L(-200, -260, 1000))).setY(.16); yoke.position.z += .9; scene.add(yoke);
     const wires = {}; for (const k of Object.keys(EL)) { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: EL[k].col === '#1a1a1a' ? '#2a2a2a' : EL[k].col, roughness: .45 })); m.castShadow = true; scene.add(m); wires[k] = m; }
     const trunk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([yoke.position.clone(), yoke.position.clone().add(V(.4, -.1, .5)), dev.localToWorld(V(-1.25, .25, .3))]), 40, .03, 8), realMat('rubber', { color: '#2a3038' })); scene.add(trunk);
+    // recorrido pegado a la piel para los electrodos laterales: rayos desde el eje del tronco, del costado hacia el frente
+    const hug = {}; { const probe = new THREE.Mesh(UB.geo.skin, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); const rc = new THREE.Raycaster();
+      for (const k of ['V5', 'V6']) { const p = pt.worldToLocal(elec[k].g.getWorldPosition(V(0, 0, 0))), a0 = Math.atan2(p.z, p.x), list = [];
+        for (const t of [.12, .34, .58, .82]) { const ang = lerp(a0, Math.PI / 2, t), dir = V(Math.cos(ang), 0, Math.sin(ang)); rc.set(V(0, p.y, 0), dir); const hit = rc.intersectObject(probe, false).filter((h) => h.distance < Math.hypot(p.x, p.z) + .1).pop(); /* la cara más externa del tronco, sin llegar al brazo */ if (hit) list.push(pt.localToWorld(hit.point.clone().addScaledVector(dir, (k === 'V6' ? 9 : 12) * SC))); }
+        if (list.length > 2) hug[k] = list; } }
     const updWire = (k, vis) => { const m = wires[k]; m.visible = vis; if (!vis) return; const a = elec[k].tip(), b = yoke.position.clone(); const mid = a.clone().lerp(b, .5); mid.y = Math.max(.12, Math.min(a.y, b.y) - .15);
       let path = [a, a.clone().add(V(0, .12, 0)), mid, b];
       if (k[0] === 'V') { // precordiales: pasan por encima del tórax y bajan por el costado, sin atravesar el cuerpo
         const top = Math.max(...['V1', 'V2', 'V3', 'V4', 'V5', 'V6'].map((n) => elec[n].tip().y)) + .22 + .025 * +k[1], over = a.clone().lerp(b, .3).setY(top), side = a.clone().lerp(b, .68).setY(top * .72);
-        path = [a, a.clone().add(V(0, .16, 0)), over, side, b]; }
+        path = [a, a.clone().add(V(0, .16, 0)), over, side, b];
+        if (hug[k]) { const h = hug[k]; path = [a, ...h, over.clone().lerp(h[h.length - 1], .35).setY(top), over, side, b]; } } // electrodos del costado: el cable sigue la piel hacia el frente, entre el tórax y el brazo
       m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'centripetal'), 60, .011, 6); };
     // ---- triángulo de Einthoven y vector cardiaco ----
     const triMat = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: .9, depthTest: false, toneMapped: false }); const tri = new THREE.Group(); scene.add(tri); // lados gruesos y siempre visibles: una línea fina se perdía tras el cuerpo y parecían rayas sueltas

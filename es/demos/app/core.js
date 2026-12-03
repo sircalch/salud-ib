@@ -258,11 +258,12 @@ export function fadeBy(mat, opts) {
   const NL = String.fromCharCode(10), f = (n) => Number(n).toFixed(3), parts = [];
   if (opts.below) parts.push(`smoothstep(${f(opts.below[1])}, ${f(opts.below[0])}, vFw.y)`);
   if (opts.above) parts.push(`1.0 - smoothstep(${f(opts.above[0])}, ${f(opts.above[1])}, vFw.y)`);
+  if (opts.xlow) parts.push(`smoothstep(${f(opts.xlow[1])}, ${f(opts.xlow[0])}, vFw.x)`);
   if (opts.far) parts.push(`1.0 - smoothstep(${f(opts.far[3])}, ${f(opts.far[4])}, distance(vFw, vec3(${f(opts.far[0])}, ${f(opts.far[1])}, ${f(opts.far[2])})))`);
   const expr = parts.length ? parts.map((p) => `(${p})`).join(' * ') : '1.0';
   if (opts.alpha) { mat.userData.keepT = true; mat.transparent = true; mat.depthWrite = false; } // desvanecido real (alfa), sin trama
   mat.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec3 vFw;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vFw = (modelMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vFw;' + NL + (opts.alpha ? sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NL + ` gl_FragColor.a *= ${expr};`) : sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ' float fh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));' + NL + ` if (fh > ${expr}) discard;`)); };
+    sh.fragmentShader = 'varying vec3 vFw;' + NL + (opts.alpha ? sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NL + ` gl_FragColor.a *= ${expr}; if (gl_FragColor.a < 0.02) discard;`) : sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ' float fh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));' + NL + ` if (fh > ${expr}) discard;`)); };
   mat.customProgramCacheKey = () => 'fade' + JSON.stringify(opts) + (opts.alpha ? 'a' : ''); mat.needsUpdate = true; return mat; }
 export const fadeBelow = (mat, y0, y1) => fadeBy(mat, { below: [y0, y1] });
 export const pillowMat = () => new THREE.MeshPhysicalMaterial({ color: '#b9c4ce', roughness: .9, sheen: .4, sheenRoughness: .7, sheenColor: new THREE.Color('#e8eef3') });
@@ -415,7 +416,7 @@ export function cleanCutVessel(geo, minFaces = 120) {
 export function fadeEdges(mat, width = .14) {
   const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, NL = String.fromCharCode(10); mat.userData.keepT = true; mat.transparent = true;
   mat.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.vertexShader = 'attribute float aEdge;' + NL + 'varying float vEdge;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vEdge = aEdge;');
-    sh.fragmentShader = 'varying float vEdge;' + NL + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NL + ` gl_FragColor.a *= smoothstep(0.0, ${width.toFixed(3)}, vEdge);`); };
+    sh.fragmentShader = 'varying float vEdge;' + NL + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NL + ` gl_FragColor.a *= smoothstep(0.0, ${width.toFixed(3)}, vEdge); if (gl_FragColor.a < 0.02) discard;`); };
   mat.customProgramCacheKey = () => (pk ? pk.call(mat) : '') + 'edge' + width; mat.needsUpdate = true; return mat;
 }
 export function seamPairs(ga, gb, eps = 1e-4) {

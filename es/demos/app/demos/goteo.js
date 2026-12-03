@@ -123,7 +123,7 @@ createDemo({
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(.065, .06, .09, 20), realMat('plasticTint', { color: '#2f6fd1' })); cap.position.set(.24, 1.41, 0); scene.add(cap);
       const hook2 = new THREE.Mesh(new THREE.TorusGeometry(.05, .012, 8, 24), realMat('metal')); hook2.position.set(0, 3.2, 0); scene.add(hook2); }
     // cámara de goteo
-    const chamber = holoMesh(new THREE.CylinderGeometry(.17, .17, .62, 40, 1, true), C.bag, { real: 'glass', realOpts: { side: THREE.DoubleSide, transmission: 0, opacity: .3, roughness: .06, clearcoat: 1, color: '#e6f4fb' }, shadow: false, opacity: .02, rim: .55, edges: false }); chamber.position.set(0, 1.04, 0); scene.add(chamber);
+    const chamber = holoMesh(new THREE.CylinderGeometry(.17, .17, .62, 40, 1, true), C.bag, { real: 'glass', realOpts: { side: THREE.DoubleSide, transmission: 0, opacity: .3, roughness: .22, clearcoat: .35, envMapIntensity: .65, specularIntensity: .5, color: '#e6f4fb' }, shadow: false, opacity: .02, rim: .55, edges: false }); chamber.position.set(0, 1.04, 0); scene.add(chamber);
     const capT = holoMesh(new THREE.CylinderGeometry(.18, .17, .05, 40), C.bag, { real: 'plastic', opacity: .05, rim: .4, edges: false }); capT.position.set(0, 1.36, 0); scene.add(capT);
     const capB = holoMesh(new THREE.CylinderGeometry(.17, .1, .08, 40), C.bag, { real: 'plastic', opacity: .05, rim: .4, edges: false }); capB.position.set(0, .7, 0); scene.add(capB);
     const pool = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .1, 40), realMat('fluid', { color: '#cdeeff' })); pool.position.set(0, .79, 0); scene.add(pool);

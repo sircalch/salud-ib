@@ -1,5 +1,5 @@
 // Demo: La luz que mide el oxígeno / The light that measures oxygen
-import { createDemo, THREE, fitSleeve, holoMesh, holoMat, glowMat, pointsMat, gridFloor, sweepTrace, drawGrid, realMat, loadPack, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, fitSleeve, holoMesh, holoMat, glowMat, pointsMat, gridFloor, sweepTrace, drawGrid, realMat, loadPack, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const C = { skin: '#ffb38a', dev: '#8fe3ff', red: '#ff2d55', ir: '#b26bff', det: '#7df9ff', art: '#ff3b4e', vein: '#5b6cff', bone: '#ffe9c7' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -160,6 +160,9 @@ createDemo({
     const scr = document.createElement('canvas'); scr.width = 512; scr.height = 256; const sg = scr.getContext('2d'); const scrTex = new THREE.CanvasTexture(scr); scrTex.colorSpace = THREE.SRGBColorSpace;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.28, .64), new THREE.MeshBasicMaterial({ map: scrTex, color: '#69737c' }));
     screen.rotation.x = -Math.PI / 2; screen.rotation.z = Math.PI; screen.position.set(0, 1.1, 0); clip.add(screen); // el texto se lee al derecho desde el lado de la muñeca
+    // en rayos X la pantalla y la bisagra se desvanecen junto con la carcasa (si quedan sólidas parecen flotar)
+    const solid = [[win, .32], [screen, .55], [hinge, .25]]; solid.forEach(([m]) => (m.material.transparent = true));
+    c.onFrame(() => { for (const [m, ghost] of solid) { const op = 1 - (1 - ghost) * xray.k; m.material.opacity = op; m.material.depthWrite = op > .6; } });
     // emisores y detector
     const LED_R = V(.75, .56, -.12), LED_I = V(.75, .56, .12), DET = V(.75, -.57, 0);
     const ledR = new THREE.Mesh(new THREE.SphereGeometry(.07, 20, 14), glowMat(C.red)); ledR.position.copy(LED_R); rig.add(ledR);
