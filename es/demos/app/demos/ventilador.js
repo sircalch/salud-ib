@@ -190,20 +190,20 @@ createDemo({
         if (S.alarm) { g.fillStyle = Math.floor(performance.now() / 400) % 2 ? '#b91c1c' : '#7f1d1d'; g.fillRect(0, 0, plotW, 54); g.fillStyle = '#fff'; g.font = '800 30px "Manrope Variable",system-ui'; g.fillText('⚠ ' + S.alarm, 16, 38); }
       }
     }
-    let scrT = 0, cycStart = 0, peakNow = 0, vmaxNow = 0;
+    let scrT = 0, cycStart = 0, peakNow = 0, platNow = 0, vmaxNow = 0;
     c.onFrame((dt, rdt) => {
       const T = 60 / S.RR, Ti = S.Ti, tc = S.t % T, inspPhase = tc < Ti;
-      if (S.t - cycStart >= T) { cycStart += T; S.ppeak = peakNow; S.vtd = vmaxNow; peakNow = 0; vmaxNow = 0;
+      if (S.t - cycStart >= T) { cycStart += T; S.ppeak = peakNow; S.pplat = platNow || S.pplat; S.vtd = vmaxNow; peakNow = 0; platNow = 0; vmaxNow = 0; // pico y meseta del mismo ciclo
         S.alarm = S.ppeak > 35 ? (lang === 'en' ? 'HIGH PRESSURE' : 'PRESIÓN ALTA') : (S.vtd < .3 ? (lang === 'en' ? 'LOW TIDAL VOLUME' : 'VOLUMEN BAJO') : '');
         if (S.alarm) c.sound.beep(880, .25, 'square', .03); }
       S.t += dt;
       // dinámica
       let flow;
       if (inspPhase) {
-        if (S.mode === 'VC') { const tf = Ti - S.hold; flow = tc < tf ? S.Vt / tf : 0; S.Paw = S.PEEP + S.V / S.C + flow * S.R; if (tc >= tf) S.pplat = S.Paw; }
+        if (S.mode === 'VC') { const tf = Ti - S.hold; flow = tc < tf ? S.Vt / tf : 0; S.Paw = S.PEEP + S.V / S.C + flow * S.R; if (tc >= tf) platNow = S.Paw; }
         else { S.Paw = S.PEEP + S.Pinsp; flow = (S.Paw - S.PEEP - S.V / S.C) / S.R; }
       } else { S.Paw = S.PEEP; flow = -(S.V / S.C) / S.R; }
-      if (S.mode === 'PC') S.pplat = S.PEEP + S.Pinsp;
+      if (S.mode === 'PC' && inspPhase) platNow = S.Paw;
       S.V = Math.max(0, S.V + flow * dt); S.flow = flow; peakNow = Math.max(peakNow, S.Paw); vmaxNow = Math.max(vmaxNow, S.V);
       // pulmones (volumen sobre la PEEP más el volumen que mantiene la PEEP)
       const n = (S.V + S.PEEP * S.C * .4) / .6;

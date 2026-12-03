@@ -147,6 +147,7 @@ export async function loadPack(name, o = {}) {
       if (xu.length) { const cat = (a2, b2) => { const o2 = new Float32Array(a2.length + b2.length); o2.set(a2); o2.set(b2, a2.length); return o2; };
         g.setAttribute('position', new THREE.BufferAttribute(cat(pos, xp), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cat(nor, xn), 3)); g.setAttribute('uv', new THREE.BufferAttribute(cat(uv, xu), 2)); g.setIndex(new THREE.BufferAttribute(ni, 1)); }
       else g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } else g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (name === 'body' && key === 'skin') taubinSmooth(g, 12); // piel del cuerpo sin facetas al acercarse
     out.geo[key] = g;
   }
   return out;

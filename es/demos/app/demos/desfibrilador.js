@@ -136,8 +136,9 @@ createDemo({
     const skin = add(UB.geo.skin, 'skin', { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, .06);
     // huesos, pulmones y corazón (visibles con rayos X)
     const thx = new THREE.Group(); pt.add(thx);
+    const bend = ['ribsR', 'ribsL', 'sternum', 'lungR', 'lungL'].map((k) => TX.geo[k]); // se hunden con las compresiones, igual que la piel
     for (const k of ['ribsR', 'ribsL', 'sternum']) add(TX.geo[k], 'bone', {}, .5, '#ffe9c7', thx); add(TX.geo.spine, 'bone', {}, .5, '#ffe9c7');
-    { const CC = await loadPack('costal', { center: CEN, scale: SC }); for (const k of ['cartR', 'cartL']) add(CC.geo[k], 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .45, '#e0f2f1', thx); add(CC.geo.sternumEnds, 'bone', {}, .5, '#ffe9c7', thx); }
+    { const CC = await loadPack('costal', { center: CEN, scale: SC }); bend.push(CC.geo.cartR, CC.geo.cartL, CC.geo.sternumEnds); for (const k of ['cartR', 'cartL']) add(CC.geo[k], 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .45, '#e0f2f1', thx); add(CC.geo.sternumEnds, 'bone', {}, .5, '#ffe9c7', thx); }
     for (const k of ['lungR', 'lungL']) add(TX.geo[k], 'lung', {}, .12, '#ffc2c8', thx);
     const heart = new THREE.Group(); thx.add(heart);
     const wall = holoMesh(H.geo.wall, '#ff5a6e', { real: 'muscle', ghost: .85, opacity: .015, rim: .45, intensity: .75, edges: false }); heart.add(wall);
@@ -161,7 +162,7 @@ createDemo({
       g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g2.setIndex(idx); g2.computeVertexNormals(); const m = new THREE.Mesh(g2, cloth); m.castShadow = m.receiveShadow = true; pt.add(m);
       const band = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringAt(1012, 16 * SC), true), 160, 6 * SC, 8, true), new THREE.MeshPhysicalMaterial({ color: '#1f2838', roughness: .8 })); band.castShadow = true; pt.add(band); }
     // ---- superficie de la piel para colocar parches ----
-    UB.geo.skin.computeVertexNormals(); const sn = UB.geo.skin.attributes.normal;
+    const sn = UB.geo.skin.attributes.normal;
     const surfPick = (yLoc, dir) => { let best = -1, bd = -1e9; for (let i = 0; i < sp.count; i++) { tv.fromBufferAttribute(sp, i); if (Math.abs(tv.y - yLoc) > 9 * SC || Math.abs(tv.x) > 160 * SC) continue; const d = tv.x * dir.x + tv.z * dir.z; if (d > bd) { bd = d; best = i; } } return best; };
     const padAt = (i) => { const p = V(0, 0, 0).fromBufferAttribute(sp, i), n = V(0, 0, 0); let k = 0; for (let j = 0; j < sp.count; j += 3) { tv.fromBufferAttribute(sp, j); if (tv.distanceToSquared(p) < (25 * SC) ** 2) { n.add(V(0, 0, 0).fromBufferAttribute(sn, j)); k++; } } n.normalize(); const na = V(p.x, 0, p.z).normalize(); if (n.dot(na) < 0) n.negate(); if (n.dot(na) < .6) n.copy(na); return { p, n }; };
     const PR = padAt(surfPick(L(0, 0, 1335).y, V(-.32, 0, 1).normalize())), PLft = padAt(surfPick(L(0, 0, 1175).y, V(.75, 0, 1).normalize())); // ápex: línea axilar media izquierda
@@ -238,8 +239,10 @@ createDemo({
     // ---- compresiones: deforman la piel y el corazón ----
     const orig = sp.array.slice(), ctrC = L(0, -200, 1215); const wgt = new Float32Array(sp.count);
     for (let i = 0; i < sp.count; i++) { tv.fromBufferAttribute(sp, i); if (tv.z < ctrC.z - 70 * SC || Math.abs(tv.x) > 170 * SC) continue; const d2 = (tv.x - ctrC.x) ** 2 + (tv.y - ctrC.y) ** 2; wgt[i] = Math.exp(-d2 / (75 * SC) ** 2); }
+    // huesos, cartílagos y pulmones: mismo hundimiento que la piel que tienen encima (así nunca la atraviesan); la espalda no se mueve
+    const inner = bend.map((geo) => { const at = geo.attributes.position, o = at.array.slice(), w = new Float32Array(at.count); for (let i = 0; i < at.count; i++) { const d2 = (o[i * 3] - ctrC.x) ** 2 + (o[i * 3 + 1] - ctrC.y) ** 2; w[i] = Math.exp(-d2 / (75 * SC) ** 2) * smooth(ctrC.z - 130 * SC, ctrC.z - 70 * SC, o[i * 3 + 2]); } return { at, o, w }; });
     let lastDepth = -1;
-    const deform = (dep) => { if (Math.abs(dep - lastDepth) < .0005) return; lastDepth = dep; const a = sp.array; for (let i = 0; i < sp.count; i++) { if (wgt[i] < .002) continue; a[i * 3 + 2] = orig[i * 3 + 2] - dep * wgt[i]; } sp.needsUpdate = true; };
+    const deform = (dep) => { if (Math.abs(dep - lastDepth) < .0005) return; lastDepth = dep; for (const { at, o, w } of [{ at: sp, o: orig, w: wgt }, ...inner]) { const a = at.array; for (let i = 0; i < at.count; i++) { if (w[i] < .002) continue; a[i * 3 + 2] = o[i * 3 + 2] - dep * w[i]; } at.needsUpdate = true; } };
     // ---- funciones de acción ----
     c.state.doShock = null;
     window.__aed = { doShock: (cc) => {
@@ -279,10 +282,10 @@ createDemo({
       wallMat.emissiveIntensity += flash * 2.5;
       // RCP
       if (ci === 4) { if (S.cprAuto) { metro += rdt * 110 / 60; if (metro >= 1) { metro -= 1; window.__aedComp(c); } }
-        S.comp = Math.max(0, S.comp - rdt * 3.6); const depth = 5.4 * Math.sin(Math.min(1, S.comp) * Math.PI / 2) ** .8 * (S.comp > 0 ? 1 : 0); deform(depth * 10 * SC); thx.position.z = -depth * 10 * SC * .8; heart.scale.y *= 1 - .1 * (depth / 5.4);
+        S.comp = Math.max(0, S.comp - rdt * 3.6); const depth = 5.4 * Math.sin(Math.min(1, S.comp) * Math.PI / 2) ** .8 * (S.comp > 0 ? 1 : 0); deform(depth * 10 * SC); heart.position.z = hc.z - depth * 10 * SC * .8; heart.scale.y *= 1 - .1 * (depth / 5.4);
         const n = S.compT.length; const rate = n >= 2 ? Math.round(60 * (n - 1) / (S.compT[n - 1] - S.compT[0])) : 0; c.state.mRate?.(rate || '--'); c.state.mD?.(n && performance.now() / 1000 - S.compT[n - 1] < 1.2 ? '5.4' : '0');
         if (n >= 4) { const msg = rate < 100 ? (lang === 'en' ? 'Push faster' : 'Más rápido') : rate > 120 ? (lang === 'en' ? 'Slow down' : 'Más despacio') : (lang === 'en' ? 'Good rate' : 'Buen ritmo'); if (msg !== lastPrompt) { lastPrompt = msg; c.toast(msg, 1200); } } }
-      else { deform(0); thx.position.z = 0; }
+      else { deform(0); heart.position.z = hc.z; }
       // pantalla del DEA
       sg.fillStyle = S.on ? '#06140c' : '#0b0d0f'; sg.fillRect(0, 0, 512, 300);
       if (S.on) { sg.strokeStyle = 'rgba(61,220,132,.12)'; sg.lineWidth = 1; for (let x = 0; x < 512; x += 32) { sg.beginPath(); sg.moveTo(x, 40); sg.lineTo(x, 220); sg.stroke(); }
