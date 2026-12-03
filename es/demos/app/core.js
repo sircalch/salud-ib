@@ -347,6 +347,26 @@ export function removeInternalCaps(geo, minFaces = 80) {
   if (best < 0 || bc < minFaces) return geo; const drop = new Set(flat.filter(([, k]) => Math.abs(k - best) <= 1).map(([f]) => f)), keep = []; for (let f = 0; f < ix.length; f += 3) if (!drop.has(f)) keep.push(ix[f], ix[f + 1], ix[f + 2]);
   geo.setIndex(keep); geo.computeVertexNormals(); return geo;
 }
+// Limpieza de vasos recortados: quita trozos sueltos pequeños y guarda en aEdge la distancia de cada vértice al borde abierto (el corte dentado) para disolverlo.
+export function cleanCutVessel(geo, minFaces = 120) {
+  const p = geo.attributes.position, ix = geo.index.array, n = p.count, id = new Int32Array(n), m = new Map();
+  for (let i = 0; i < n; i++) { const k = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4); if (!m.has(k)) m.set(k, i); id[i] = m.get(k); }
+  const par = Int32Array.from({ length: n }, (_, i) => i), find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  for (let f = 0; f < ix.length; f += 3) { const a = find(id[ix[f]]); par[find(id[ix[f + 1]])] = a; par[find(id[ix[f + 2]])] = a; }
+  const size = new Map(); for (let f = 0; f < ix.length; f += 3) { const r = find(id[ix[f]]); size.set(r, (size.get(r) || 0) + 1); }
+  const keep = []; for (let f = 0; f < ix.length; f += 3) if (size.get(find(id[ix[f]])) >= minFaces) keep.push(ix[f], ix[f + 1], ix[f + 2]);
+  const edges = new Map(); for (let f = 0; f < keep.length; f += 3) for (let k = 0; k < 3; k++) { const a = id[keep[f + k]], b = id[keep[f + (k + 1) % 3]], key = a < b ? a * n + b : b * n + a; edges.set(key, (edges.get(key) || 0) + 1); }
+  const rim = new Set(); for (const [key, c] of edges) if (c === 1) { rim.add(Math.floor(key / n)); rim.add(key % n); }
+  const R = [...rim], d = new Float32Array(n).fill(1);
+  for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let best = 1; for (const j of R) { const dx = p.getX(j) - x, dy = p.getY(j) - y, dz = p.getZ(j) - z, q = dx * dx + dy * dy + dz * dz; if (q < best) best = q; } d[i] = Math.sqrt(best); }
+  geo.setIndex(keep); geo.setAttribute('aEdge', new THREE.BufferAttribute(d, 1)); return geo;
+}
+export function fadeEdges(mat, width = .14) {
+  const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, NL = String.fromCharCode(10); mat.userData.keepT = true; mat.transparent = true;
+  mat.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.vertexShader = 'attribute float aEdge;' + NL + 'varying float vEdge;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vEdge = aEdge;');
+    sh.fragmentShader = 'varying float vEdge;' + NL + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NL + ` gl_FragColor.a *= smoothstep(0.0, ${width.toFixed(3)}, vEdge);`); };
+  mat.customProgramCacheKey = () => (pk ? pk.call(mat) : '') + 'edge' + width; mat.needsUpdate = true; return mat;
+}
 export function seamPairs(ga, gb, eps = 1e-4) {
   const pa = ga.attributes.position, pb = gb.attributes.position, key = (x, y, z) => `${Math.round(x / eps)},${Math.round(y / eps)},${Math.round(z / eps)}`, m = new Map(), A = [], B = [];
   for (let i = 0; i < pa.count; i++) m.set(key(pa.getX(i), pa.getY(i), pa.getZ(i)), i);
