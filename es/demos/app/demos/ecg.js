@@ -194,7 +194,11 @@ createDemo({
     const wires = {}; for (const k of Object.keys(EL)) { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: EL[k].col === '#1a1a1a' ? '#2a2a2a' : EL[k].col, roughness: .45 })); m.castShadow = true; scene.add(m); wires[k] = m; }
     const trunk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([yoke.position.clone(), yoke.position.clone().add(V(.4, -.1, .5)), dev.localToWorld(V(-1.25, .25, .3))]), 40, .03, 8), realMat('rubber', { color: '#2a3038' })); scene.add(trunk);
     const updWire = (k, vis) => { const m = wires[k]; m.visible = vis; if (!vis) return; const a = elec[k].tip(), b = yoke.position.clone(); const mid = a.clone().lerp(b, .5); mid.y = Math.max(.12, Math.min(a.y, b.y) - .15);
-      m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, a.clone().add(V(0, .12, 0)), mid, b]), 40, .011, 6); };
+      let path = [a, a.clone().add(V(0, .12, 0)), mid, b];
+      if (k[0] === 'V') { // precordiales: pasan por encima del tórax y bajan por el costado, sin atravesar el cuerpo
+        const top = Math.max(...['V1', 'V2', 'V3', 'V4', 'V5', 'V6'].map((n) => elec[n].tip().y)) + .22 + .025 * +k[1], over = a.clone().lerp(b, .3).setY(top), side = a.clone().lerp(b, .68).setY(top * .72);
+        path = [a, a.clone().add(V(0, .16, 0)), over, side, b]; }
+      m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'centripetal'), 60, .011, 6); };
     // ---- triángulo de Einthoven y vector cardiaco ----
     const triMat = new THREE.LineBasicMaterial({ color: '#ffd166', transparent: true, opacity: .9 }); const tri = new THREE.Line(new THREE.BufferGeometry(), triMat); scene.add(tri);
     const arrowMat = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, toneMapped: false }); const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1, 12), arrowMat), headA = new THREE.Mesh(new THREE.ConeGeometry(.08, .18, 16), arrowMat);
