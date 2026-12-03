@@ -137,6 +137,7 @@ createDemo({
     // huesos, pulmones y corazón (visibles con rayos X)
     const thx = new THREE.Group(); pt.add(thx);
     for (const k of ['ribsR', 'ribsL', 'sternum']) add(TX.geo[k], 'bone', {}, .5, '#ffe9c7', thx); add(TX.geo.spine, 'bone', {}, .5, '#ffe9c7');
+    { const CC = await loadPack('costal', { center: CEN, scale: SC }); for (const k of ['cartR', 'cartL']) add(CC.geo[k], 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .45, '#e0f2f1', thx); }
     for (const k of ['lungR', 'lungL']) add(TX.geo[k], 'lung', {}, .12, '#ffc2c8', thx);
     const heart = new THREE.Group(); thx.add(heart);
     const wall = holoMesh(H.geo.wall, '#ff5a6e', { real: 'muscle', ghost: .85, opacity: .015, rim: .45, intensity: .75, edges: false }); heart.add(wall);
