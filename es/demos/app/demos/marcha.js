@@ -153,7 +153,7 @@ createDemo({
         // arriba, tela y piel se mezclan con la pelvis (fija): se doblan en la ingle en vez de despegarse de la cintura
         for (const D of [skinD[0], skinD[skinD.length - 1]]) { D.wp = new Float32Array(D.n); for (let i = 0; i < D.n; i++) D.wp[i] = smooth(yHi - .32, yHi + .01, D.b[i * 3 + 1]); }
         // la piel también se corta a la misma altura (oculta el borde irregular del modelo)
-        src.setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: sp.count }, (_, i) => sp.getY(i)), 1)); src.setAttribute('aBx', new THREE.Float32BufferAttribute(Float32Array.from({ length: sp.count }, (_, i) => sp.getX(i)), 1)); cutMat(skins[0].userData.real.material, -99, yHi - .015, true);
+        src.setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: sp.count }, (_, i) => sp.getY(i)), 1)); src.setAttribute('aBx', new THREE.Float32BufferAttribute(Float32Array.from({ length: sp.count }, (_, i) => sp.getX(i)), 1)); cutMat(skins[0].userData.real.material, -99, yS + .04);
         // contorno superior (en reposo) para la pretina común a las dos piernas
         topRing = []; for (let i = 0; i < n; i++) if (Math.abs(b[i * 3 + 1] - (yT - .15)) < .04) topRing.push(V(b[i * 3], yT, b[i * 3 + 2])); }
       // rodilla: muslo y pierna se solapan ~10 cm y sus bordes irregulares asomaban al flexionar (dientes y grietas). Cada pieza se recorta con un plano recto
