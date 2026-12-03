@@ -93,7 +93,8 @@ createDemo({
     const bagGeo = new THREE.BoxGeometry(1.0, 1.45, .36, 10, 14, 4); const bp = bagGeo.attributes.position;
     for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i); const bx = 1 - (x / .5) ** 2, by = 1 - (y / .725) ** 4; bp.setZ(i, z * (.35 + .65 * bx) * (.5 + .5 * by)); bp.setX(i, x * (1 - .25 * smooth(.45, .725, y))); }
     bagGeo.computeVertexNormals();
-    const bag = holoMesh(bagGeo, C.bag, { real: 'bagPlastic', realOpts: { side: THREE.DoubleSide }, shadow: false, opacity: .015, rim: .45, intensity: .7, scan: .04, edgeOpacity: .2, edgeAngle: 40 }); bag.position.set(0, 2.35, 0); scene.add(bag);
+    const bagZ = (x, y) => .18 * (.35 + .65 * (1 - (x / .5) ** 2)) * (.5 + .5 * (1 - (y / .725) ** 4)) + .006; // superficie delantera de la bolsa
+    const bag = holoMesh(bagGeo, C.bag, { real: 'bagPlastic', realOpts: { side: THREE.DoubleSide, roughness: .36, clearcoat: 0, envMapIntensity: .6, specularIntensity: .45 }, shadow: false, opacity: .015, rim: .45, intensity: .7, scan: .04, edgeOpacity: .2, edgeAngle: 40 }); bag.position.set(0, 2.35, 0); scene.add(bag);
     // etiqueta impresa de la bolsa
     { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 420; const g = cv.getContext('2d');
       g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(0, 0, 512, 420); g.fillStyle = '#0b4f8a'; g.fillRect(0, 0, 512, 70);
@@ -103,13 +104,14 @@ createDemo({
       g.font = '800 72px "Unbounded Variable",system-ui'; g.fillStyle = '#0b4f8a'; g.fillText('1000 mL', 24, 340);
       g.font = '600 20px "Manrope Variable",system-ui'; g.fillStyle = '#516173'; g.fillText(lang === 'en' ? 'Demo label · not a real product' : 'Etiqueta de demostración · no es un producto real', 24, 395);
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-      const lab = new THREE.Mesh(new THREE.PlaneGeometry(.6, .49), new THREE.MeshStandardMaterial({ map: tx, roughness: .75, color: '#b9c1c9' }));
-      lab.position.set(-.05, 2.33, .205); scene.add(lab); }
+      const lg = new THREE.PlaneGeometry(.6, .49, 24, 18), la = lg.attributes.position; for (let i = 0; i < la.count; i++) la.setZ(i, bagZ(la.getX(i) - .05, la.getY(i) - .02)); lg.computeVertexNormals();
+      const lab = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ map: tx, roughness: .75, color: '#b9c1c9' }));
+      lab.position.set(-.05, 2.33, 0); scene.add(lab); }
     const fluidWrap = new THREE.Group(); fluidWrap.position.set(0, 2.35 - .7, 0); scene.add(fluidWrap);
     const fluidGeo = bagGeo.clone(); fluidGeo.scale(.9, .94, .82); fluidGeo.translate(0, .7, 0);
-    const fluid = new THREE.Mesh(fluidGeo, realMat('fluid', { color: '#d7f0ff' })); fluidWrap.add(fluid);
+    const fluid = new THREE.Mesh(fluidGeo, realMat('fluid', { color: '#d7f0ff', roughness: .34, clearcoat: 0, envMapIntensity: .6, specularIntensity: .45 })); fluidWrap.add(fluid);
     // graduaciones
-    const gpts = []; for (let i = 1; i < 10; i++) { const y = -.62 + i * .125, w = i % 2 ? .12 : .22; gpts.push(.3 - w, y, .2, .3, y, .2); }
+    const gpts = []; for (let i = 1; i < 10; i++) { const y = -.62 + i * .125, w = i % 2 ? .12 : .22; for (let k = 0; k < 6; k++) { const x0 = .3 - w + w * k / 6, x1 = x0 + w / 6; gpts.push(x0, y, bagZ(x0, y), x1, y, bagZ(x1, y)); } }
     const grad = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(gpts, 3)), new THREE.LineBasicMaterial({ color: '#2b3a4a', transparent: true, opacity: .85 })); grad.position.copy(bag.position); scene.add(grad);
     const port = holoMesh(new THREE.CylinderGeometry(.06, .06, .3, 16), C.bag, { real: 'plastic', opacity: .05, rim: .5, edges: false }); port.position.set(0, 1.5, 0); scene.add(port);
     { const rr = (sh, w, h, r, x0, y0, hole) => { const x = x0 - w / 2, y = y0 - h / 2, P = hole ? new THREE.Path() : sh; P.moveTo(x + r, y); P.lineTo(x + w - r, y); P.quadraticCurveTo(x + w, y, x + w, y + r); P.lineTo(x + w, y + h - r); P.quadraticCurveTo(x + w, y + h, x + w - r, y + h); P.lineTo(x + r, y + h); P.quadraticCurveTo(x, y + h, x, y + h - r); P.lineTo(x, y + r); P.quadraticCurveTo(x, y, x + r, y); if (hole) sh.holes.push(P); };

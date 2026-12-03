@@ -221,7 +221,7 @@ const xrayItems = []; let xrayOn = false;
 export const xray = { get on() { return xrayOn; }, k: 0 };
 export function realMesh(geo, kind, o = {}) {
   const m = new THREE.Mesh(geo, kind.isMaterial ? kind : realMat(kind, o.opts)); m.castShadow = m.receiveShadow = o.shadow !== false;
-  if (o.ghost !== false) xrayItems.push({ real: m, holoParts: [], ghost: o.ghost ?? .12 }); return m;
+  if (o.ghost !== false) xrayItems.push({ real: m, holoParts: [], ghost: o.ghost ?? .12, shadow: o.shadow !== false }); return m;
 }
 export function holoMesh(geo, color, o = {}) {
   const g = new THREE.Group();
@@ -232,7 +232,7 @@ export function holoMesh(geo, color, o = {}) {
   if (o.edges !== false) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, o.edgeAngle ?? 28), lineMat(color, o.edgeOpacity ?? .35)); g.add(e); g.userData.edges = e; }
   if (o.wire) { const w = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: o.wire, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(w); }
   g.userData.mat = mesh.material; g.userData.mesh = mesh;
-  if (real) { let holoParts = [...g.children]; if (o.noHolo) { holoParts.forEach((h) => g.remove(h)); holoParts = []; } g.add(real); g.userData.real = real; xrayItems.push({ real, holoParts, ghost: o.ghost ?? .1 }); holoParts.forEach((h) => (h.visible = xrayOn)); }
+  if (real) { let holoParts = [...g.children]; if (o.noHolo) { holoParts.forEach((h) => g.remove(h)); holoParts = []; } g.add(real); g.userData.real = real; xrayItems.push({ real, holoParts, ghost: o.ghost ?? .1, shadow: o.shadow !== false }); holoParts.forEach((h) => (h.visible = xrayOn)); }
   return g;
 }
 // Manga de tela ajustada a la piel real: anillos del contorno de la piel a lo largo de un eje, con holgura y dobladillo.
@@ -819,7 +819,7 @@ export function createDemo(cfg) {
       if (reduced) controls.autoRotate = false; // respeta «reducir movimiento»
       controls.update();
       xray.k += ((xrayOn ? 1 : 0) - xray.k) * (1 - Math.exp(-rdt * 6));
-      for (const it of xrayItems) { const m = it.real.material; if (it.base == null) it.base = m.opacity; const op = it.base * (1 - (1 - it.ghost) * xray.k), tr = op < .999 || m.transmission > 0 || !!m.userData.keepT; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = op; m.depthWrite = op > .6; /* también los desvanecidos: sin profundidad, la pared trasera de un vaso se pintaba sobre la delantera */ it.real.castShadow = op > .6 && it.base > .9; }
+      for (const it of xrayItems) { const m = it.real.material; if (it.base == null) it.base = m.opacity; const op = it.base * (1 - (1 - it.ghost) * xray.k), tr = op < .999 || m.transmission > 0 || !!m.userData.keepT; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = op; m.depthWrite = op > .6; /* también los desvanecidos: sin profundidad, la pared trasera de un vaso se pintaba sobre la delantera */ it.real.castShadow = it.shadow && op > .6 && it.base > .9; }
       for (const f of updaters) f(dt, rdt);
       if (!paused && ci >= 0 && !isThumb) {
         const ch = chapters[ci]; lineT += rdt;

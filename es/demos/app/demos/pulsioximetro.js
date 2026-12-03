@@ -150,7 +150,7 @@ createDemo({
     const top = holoMesh(shellG, C.dev, { real: 'plasticTint', realOpts: { color: '#2b67c9', roughness: .42, clearcoat: .35, clearcoatRoughness: .3 }, ghost: .12, opacity: .008, rim: .28, intensity: .55, scan: .03, edgeOpacity: .28 }); clip.add(top);
     const bot = holoMesh(shellB, C.dev, { real: 'plastic', realOpts: { color: '#e4e8ec', roughness: .5, clearcoat: .2 }, ghost: .12, opacity: .008, rim: .28, intensity: .55, scan: .03, edgeOpacity: .28 }); clip.add(bot);
     // ventana negra brillante bajo la pantalla
-    const win = new THREE.Mesh(slab(1.5, .84, .03, .1), new THREE.MeshPhysicalMaterial({ color: '#0d1116', roughness: .15, clearcoat: 1 })); win.position.y = 1.07; clip.add(win);
+    const win = new THREE.Mesh(slab(1.34, .72, .2, .14), new THREE.MeshPhysicalMaterial({ color: '#0d1116', roughness: .48, clearcoat: .25, clearcoatRoughness: .45, envMapIntensity: .55 })); win.position.y = .995; /* módulo hundido en la carcasa: sin placa flotando */ clip.add(win);
     // almohadillas de silicona y botón de encendido
     const padGeo = (up) => { const g = new THREE.CylinderGeometry(.6, .6, 1.3, 48, 1, true, up ? 0 : Math.PI, Math.PI); g.rotateZ(Math.PI / 2); g.rotateX(up ? Math.PI / 2 : -Math.PI / 2); return g; };
     [true, false].forEach((up) => { const pad = holoMesh(padGeo(up), C.dev, { real: 'rubber', realOpts: { color: '#8b949e', roughness: .95, side: THREE.DoubleSide }, ghost: .08, opacity: .005, rim: .2, edges: false }); pad.scale.set(1, .985, .985); clip.add(pad); });
@@ -158,8 +158,8 @@ createDemo({
     const hinge = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .9, 24), realMat('plasticDark', { color: '#3b4452' })); hinge.rotation.x = Math.PI / 2; hinge.position.set(-.86, .02, 0); clip.add(hinge); // bisagra con resorte atrás
     // pantalla del aparato
     const scr = document.createElement('canvas'); scr.width = 512; scr.height = 256; const sg = scr.getContext('2d'); const scrTex = new THREE.CanvasTexture(scr); scrTex.colorSpace = THREE.SRGBColorSpace;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .7), new THREE.MeshBasicMaterial({ map: scrTex, color: '#69737c' }));
-    screen.rotation.x = -Math.PI / 2; screen.rotation.z = Math.PI; screen.position.set(0, 1.096, 0); clip.add(screen); // el texto se lee al derecho desde el lado de la muñeca
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.28, .64), new THREE.MeshBasicMaterial({ map: scrTex, color: '#69737c' }));
+    screen.rotation.x = -Math.PI / 2; screen.rotation.z = Math.PI; screen.position.set(0, 1.1, 0); clip.add(screen); // el texto se lee al derecho desde el lado de la muñeca
     // emisores y detector
     const LED_R = V(.75, .56, -.12), LED_I = V(.75, .56, .12), DET = V(.75, -.57, 0);
     const ledR = new THREE.Mesh(new THREE.SphereGeometry(.07, 20, 14), glowMat(C.red)); ledR.position.copy(LED_R); rig.add(ledR);

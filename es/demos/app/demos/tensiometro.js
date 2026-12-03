@@ -236,9 +236,9 @@ createDemo({
     const tubeMat = realMat('rubber', { color: '#2a2f36', roughness: .5, clearcoat: .3 });
     const mkTube = (pts, r = .042) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, r, 10), tubeMat); m.castShadow = true; scene.add(m); return m; };
     const eA = exitW(-W * .15, .25), eB = exitW(W * .1, .3);
-    const tubeA = { pts: [eA, eA.clone().add(V(-.1, .45, .3)), V(-1.6, .6, 1.25), nipple.getWorldPosition(V(0, 0, 0))], n: 2, r: .042 }; tubeA.m = mkTube(tubeA.pts);
+    const tubeA = { pts: (() => { const n = nipple.getWorldPosition(V(0, 0, 0)); return [eA, eA.clone().add(V(-.08, .2, .34)), V(-1.03, 2.1, .74), V(-1.25, .95, 1.03), V(-1.5, .14, 1.22), V(-1.88, .09, 1.4), V(n.x, .16, n.z - .09), n]; })(), n: 2, r: .042 }; tubeA.m = mkTube(tubeA.pts);
     const vtip = valve.getWorldPosition(V(0, 0, 0)).add(V(-.18, .05, 0));
-    const tubeB = { pts: [eB, eB.clone().add(V(.1, .3, .45)), V(-.35, .38, 1.75), vtip], n: 2, r: .042 }; tubeB.m = mkTube(tubeB.pts);
+    const tubeB = { pts: [eB, eB.clone().add(V(.04, .18, .38)), V(-.86, 2.06, .75), V(-.66, .9, 1.04), V(-.62, .12, 1.34), V(-1.0, .1, 1.56), vtip.clone().add(V(-.24, -.16, -.05)), vtip], n: 2, r: .042 }; tubeB.m = mkTube(tubeB.pts);
     // ---- estetoscopio sobre la fosa del codo ----
     const fossa = arm.localToWorld(hp[Math.floor(hp.length * .55)].clone());
     let top = null; { let bd = 1e9; for (let i = 0; i < sp.count; i += 2) { const w = arm.localToWorld(tv.fromBufferAttribute(sp, i).clone()); const d = (w.x - fossa.x) ** 2 + (w.z - fossa.z) ** 2 - w.y * .004; if (d < bd && w.y > fossa.y) { bd = d; top = w; } } }
@@ -248,7 +248,7 @@ createDemo({
     const diaph = new THREE.Mesh(new THREE.CircleGeometry(.235, 48), realMat('plastic', { color: '#eef1f4', roughness: .35 })); diaph.rotation.x = Math.PI / 2; diaph.position.y = -.046; steth.add(diaph);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .26, 16), chrome); stem.position.set(.12, .14, 0); stem.rotation.z = -1.0; steth.add(stem);
     const sTip = stem.getWorldPosition(V(0, 0, 0)).add(V(.14, .08, 0)), tubeS = { n: 2, r: .05 };
-    { const rest = V(sTip.x + 1.2, .07, sTip.z + 1.5); tubeS.pts = [sTip, sTip.clone().add(V(.3, .45, .35)), sTip.clone().add(V(.8, .3, .9)), rest]; tubeS.m = mkTube(tubeS.pts, .05);
+    { const rest = V(sTip.x + 1.2, .07, sTip.z + 1.5); tubeS.pts = [sTip, sTip.clone().add(V(.2, .2, .32)), V(sTip.x + .47, sTip.y - .1, .76), V(sTip.x + .72, .95, 1.04), V(sTip.x + .93, .13, 1.23), rest]; tubeS.m = mkTube(tubeS.pts, .05);
       // yugo y olivas del estetoscopio apoyados sobre la cama
       for (const sgn of [-1, 1]) { const end = rest.clone().add(V(.9, .05, sgn * .35)); const bin = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([rest, rest.clone().add(V(.35, .12, sgn * .1)), end]), 30, .022, 8), chrome); bin.castShadow = true; scene.add(bin);
         const tip = new THREE.Mesh(new THREE.SphereGeometry(.05, 16, 12), realMat('rubber', { color: '#1d2228' })); tip.position.copy(end); scene.add(tip); } }

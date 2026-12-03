@@ -79,7 +79,7 @@ createDemo({
     mk(G.ribsR, '#cbd5e1', 'bone', {}, .1); mk(G.ribsL, '#cbd5e1', 'bone', {}, .1); mk(G.spine, '#cbd5e1', 'bone', {}, .15); mk(G.sternum, '#cbd5e1', 'bone', {}, .12);
     const lungs = [mk(G.lungR, '#7dd3fc', 'lung', {}, .35), mk(G.lungL, '#7dd3fc', 'lung', {}, .35)];
     mk(G.heart, '#ff5a6e', 'muscle', {}, .25); mk(G.trachea, '#e0f7ff', 'cartilage', {}, .5);
-    const bron = holoMesh(G.bronchi, '#e0f7ff', { real: 'cartilage', realOpts: { color: '#e9d8cf' }, ghost: .8, opacity: .05, rim: .6, edges: false }); torso.add(bron);
+    const bron = holoMesh(G.bronchi, '#e0f7ff', { real: 'cartilage', realOpts: { color: '#e9d8cf' }, ghost: .8, opacity: .05, rim: .6, edges: false, shadow: false }); torso.add(bron);
     mk(G.diaphragm, '#f472b6', 'diaphragm', { side: THREE.DoubleSide }, .3);
     const lc = lungs.map((l) => l.userData.real.geometry.boundingSphere.center.clone());
     // piel real de todo el cuerpo (cabeza a cadera, con brazos)
@@ -118,9 +118,32 @@ createDemo({
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 1.24), new THREE.MeshBasicMaterial({ map: scrTex, color: '#cfd5da' })); screen.position.set(0, 1.42, .3); vent.add(screen);
     const bezel = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.34), realMat('plasticDark', { color: '#1b2129' })); bezel.position.set(0, 1.42, .295); vent.add(bezel);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 4.4, 16), realMat('metal')); pole.position.y = -1.9; vent.add(pole);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(.7, .75, .08, 5), realMat('plasticDark', { color: '#454d57' })); base.position.y = -4.15; base.castShadow = true; vent.add(base);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.2, .24, .16, 24), realMat('plasticDark', { color: '#454d57' })); base.position.y = -4.15; base.castShadow = true; vent.add(base);
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .08, 24), realMat('plasticTint', { color: '#3b82f6' })); knob.rotation.x = Math.PI / 2; knob.position.set(.85, .78, .3); vent.add(knob);
     const humid = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .5, 24), realMat('glass', { color: '#dff2ff', transmission: .7, roughness: .1 })); humid.position.set(-.75, .15, .25); vent.add(humid);
+    // herrajes: columna hasta la carcasa, soporte del humidificador, boquillas, asa y panel trasero
+    { const metal = realMat('metal'), dark = realMat('plasticDark', { color: '#2a313a' }), shell = realMat('plastic', { color: '#9aa3ad' });
+      const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; vent.add(o); return o; };
+      add(new THREE.CylinderGeometry(.065, .065, .34, 20), metal, 0, .43, 0);
+      add(new THREE.CylinderGeometry(.24, .27, .09, 32), dark, 0, .535, 0);
+      add(new THREE.CylinderGeometry(.09, .09, .14, 24), dark, 0, -.1, 0);
+      add(new THREE.BoxGeometry(.75, .07, .09), metal, -.375, -.13, .06).rotation.y = .16;
+      add(new THREE.CylinderGeometry(.25, .25, .06, 32), dark, -.75, -.13, .25);
+      add(new THREE.CylinderGeometry(.235, .235, .07, 32), shell, -.75, .43, .25);
+      add(new THREE.CylinderGeometry(.205, .205, .2, 32), realMat('plasticTint', { color: '#7cc4ee' }), -.75, .02, .25);
+      for (const x of [-.5, -.2]) { add(new THREE.CylinderGeometry(.095, .095, .1, 24), dark, x, .55, .2); add(new THREE.CylinderGeometry(.075, .075, .08, 24), shell, x, .49, .22); }
+      const handle = new THREE.CatmullRomCurve3([V(-.62, 2.22, 0), V(-.58, 2.4, 0), V(-.4, 2.45, 0), V(.4, 2.45, 0), V(.58, 2.4, 0), V(.62, 2.22, 0)], false, 'centripetal');
+      add(new THREE.TubeGeometry(handle, 60, .05, 14), dark, 0, 0, 0);
+      add(rr(1.8, 1.2, .03, .08), shell, 0, 1.4, -.3);
+      for (let i = 0; i < 7; i++) add(new THREE.BoxGeometry(.62, .035, .02), dark, -.4, 1.82 - i * .09, -.358);
+      add(new THREE.BoxGeometry(.52, .62, .025), dark, .48, 1.55, -.355);
+      for (let i = 0; i < 3; i++) { const j = add(new THREE.CylinderGeometry(.055, .055, .05, 20), metal, .34 + i * .14, 1.68, -.375); j.rotation.x = Math.PI / 2; }
+      add(new THREE.BoxGeometry(.3, .12, .03), shell, .48, 1.44, -.375);
+      add(new THREE.BoxGeometry(.22, .16, .05), dark, -.55, .98, -.35);
+      const cord = new THREE.CatmullRomCurve3([V(-.55, .98, -.37), V(-.55, .82, -.52), V(-.35, .2, -.45), V(-.06, -.7, -.12), V(-.05, -3.9, -.09), V(-.5, -4.14, -.7)]);
+      add(new THREE.TubeGeometry(cord, 100, .028, 10), dark, 0, 0, 0);
+      for (let i = 0; i < 5; i++) { const t = i / 5 * Math.PI * 2, leg = add(new THREE.BoxGeometry(.66, .09, .13), dark, Math.cos(t) * .36, -4.09, Math.sin(t) * .36); leg.rotation.y = -t; const wh = add(new THREE.CylinderGeometry(.11, .11, .09, 20), dark, Math.cos(t) * .68, -4.19, Math.sin(t) * .68); wh.rotation.set(Math.PI / 2, 0, -t); }
+    }
     // ---- circuito corrugado: del ventilador, por el borde de la cama, a la pieza en Y ----
     vent.updateMatrixWorld(true);
     const portI = vent.localToWorld(V(-.5, .55, .2)), portE = vent.localToWorld(V(-.2, .55, .2)), yPiece = connector.getWorldPosition(V(0, 0, 0)).add(V(0, 12 * SC, 0));
