@@ -321,7 +321,25 @@ export function subdivideSmooth(geo) {
   const out = new Uint32Array(idx.length * 4);
   for (let f = 0, o = 0; f < idx.length; f += 3) { const a = idx[f], b = idx[f + 1], c = idx[f + 2], ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
     out.set([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca], o); o += 12; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(out, 1)); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(out, 1)); g.computeVertexNormals(); weldNormals(g); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
+// Suavizado de Taubin (alisa facetas sin encoger la pieza): los vértices coincidentes se mueven juntos y los bordes abiertos quedan fijos.
+export function taubinSmooth(geo, passes = 8) {
+  const p = geo.attributes.position, ix = geo.index.array, n = p.count, id = new Int32Array(n), m = new Map();
+  for (let i = 0; i < n; i++) { const k = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4); if (!m.has(k)) m.set(k, i); id[i] = m.get(k); }
+  const nb = Array.from({ length: n }, () => new Set()), edges = new Map();
+  for (let f = 0; f < ix.length; f += 3) for (let k = 0; k < 3; k++) { const a = id[ix[f + k]], b = id[ix[f + (k + 1) % 3]]; if (a === b) continue; nb[a].add(b); nb[b].add(a); const e = a < b ? a * n + b : b * n + a; edges.set(e, (edges.get(e) || 0) + 1); }
+  const fixed = new Uint8Array(n); for (const [e, c] of edges) if (c === 1) { fixed[Math.floor(e / n)] = 1; fixed[e % n] = 1; }
+  let P = Float64Array.from(p.array);
+  for (let it = 0; it < passes * 2; it++) { const w = it % 2 ? -.53 : .5, Q = P.slice(); for (let i = 0; i < n; i++) { if (id[i] !== i || fixed[i] || !nb[i].size) continue; for (let c = 0; c < 3; c++) { let s = 0; for (const j of nb[i]) s += P[j * 3 + c]; Q[i * 3 + c] += w * (s / nb[i].size - P[i * 3 + c]); } } P = Q; }
+  for (let i = 0; i < n; i++) p.setXYZ(i, P[id[i] * 3], P[id[i] * 3 + 1], P[id[i] * 3 + 2]);
+  p.needsUpdate = true; geo.computeVertexNormals(); weldNormals(geo); geo.computeBoundingBox(); geo.computeBoundingSphere(); return geo;
+}
+// Promedia las normales de los vértices coincidentes (costuras de la textura) para que no se marquen con la luz.
+function weldNormals(g) {
+  const p = g.attributes.position, nr = g.attributes.normal, grp = new Map();
+  for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4); const l = grp.get(k); if (l) l.push(i); else grp.set(k, [i]); }
+  for (const l of grp.values()) if (l.length > 1) { let x = 0, y = 0, z = 0; for (const i of l) { x += nr.getX(i); y += nr.getY(i); z += nr.getZ(i); } const m = Math.hypot(x, y, z) || 1; for (const i of l) nr.setXYZ(i, x / m, y / m, z / m); }
 }
 // Recorta un material en una franja de la altura de reposo (atributo aBy): descarta fragmentos con lo < aBy < hi. Se encadena con un onBeforeCompile existente.
 export function addBandCut(m, lo, hi) {

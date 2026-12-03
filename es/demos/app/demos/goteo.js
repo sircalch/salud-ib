@@ -183,8 +183,8 @@ createDemo({
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       const blanket = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: '#8497a8', roughness: 1, sheen: .3, sheenRoughness: .8, sheenColor: new THREE.Color('#b9c9d6'), side: THREE.DoubleSide })); blanket.castShadow = blanket.receiveShadow = true; scene.add(blanket);
       // borde doblado de la cobija
-      const edge = []; for (let j = 0; j <= 40; j++) { const k = j / 40, z = (k - .5) * 2 * (zw + .42); const prof = Math.max(0, 1 - (Math.abs(z) / (zw + .05)) ** 2.2); edge.push(V(x0 + .02, bedTop + .05 + Math.max(0, hHip * Math.pow(prof, .32)), bodyZ + z)); }
-      const hem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 80, .06, 10), blanket.material); hem.castShadow = true; scene.add(hem); }
+      const edge = []; for (let j = 0; j <= NZ; j++) edge.push(V(pos[j * 3] + .02, pos[j * 3 + 1] + .015, pos[j * 3 + 2])); // sigue la primera fila de la cobija: sin arco suelto sobre el vientre
+      const hem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge, false, 'centripetal'), 160, .045, 10), blanket.material); hem.castShadow = true; scene.add(hem); }
     // cánula periférica con alas y apósito transparente
     const can = new THREE.Group(); can.position.copy(target); scene.add(can);
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(.022, .03, .2, 20), realMat('plastic', { color: '#f2f4f6' })); hub.rotation.z = Math.PI / 2 + .15; hub.position.set(.06, .03, 0); can.add(hub);

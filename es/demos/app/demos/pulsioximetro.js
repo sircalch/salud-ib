@@ -1,5 +1,5 @@
 // Demo: La luz que mide el oxígeno / The light that measures oxygen
-import { createDemo, THREE, fitSleeve, holoMesh, holoMat, glowMat, pointsMat, gridFloor, sweepTrace, drawGrid, realMat, loadPack, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, fitSleeve, holoMesh, holoMat, glowMat, pointsMat, gridFloor, sweepTrace, drawGrid, realMat, loadPack, subdivideSmooth, taubinSmooth, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const C = { skin: '#ffb38a', dev: '#8fe3ff', red: '#ff2d55', ir: '#b26bff', det: '#7df9ff', art: '#ff3b4e', vein: '#5b6cff', bone: '#ffe9c7' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -97,6 +97,7 @@ createDemo({
     // mano real (piel de BodyParts3D) + falanges del índice, en el mismo sistema de coordenadas del atlas
     const CEN = [-307.3, -174.3, 679.5];
     const [FP, AP] = await Promise.all([loadPack('finger', { scale: 1 / 20, center: CEN }), loadPack('arm', { scale: 1 / 20, center: CEN })]);
+    AP.geo.arm = taubinSmooth(subdivideSmooth(AP.geo.arm), 10); // la mano se ve muy de cerca: sin facetas en nudillos y dedos
     const pc = (g) => g.boundingSphere.center.clone();
     const dirF = pc(FP.geo.dist).sub(pc(FP.geo.mid)).normalize(); // eje de la punta del dedo
     const qF = new THREE.Quaternion().setFromUnitVectors(dirF, new THREE.Vector3(1, 0, 0));
@@ -155,7 +156,8 @@ createDemo({
     const padGeo = (up) => { const g = new THREE.CylinderGeometry(.6, .6, 1.3, 48, 1, true, up ? 0 : Math.PI, Math.PI); g.rotateZ(Math.PI / 2); g.rotateX(up ? Math.PI / 2 : -Math.PI / 2); return g; };
     [true, false].forEach((up) => { const pad = holoMesh(padGeo(up), C.dev, { real: 'rubber', realOpts: { color: '#8b949e', roughness: .95, side: THREE.DoubleSide }, ghost: .08, opacity: .005, rim: .2, edges: false }); pad.scale.set(1, .985, .985); clip.add(pad); });
     const btn = holoMesh(new THREE.CylinderGeometry(.09, .09, .05, 24), C.dev, { real: 'rubber', realOpts: { color: '#d7dde3' }, ghost: .2, edges: false }); btn.rotation.x = Math.PI / 2; btn.position.set(.35, .62, .62); clip.add(btn);
-    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .9, 24), realMat('plasticDark', { color: '#3b4452' })); hinge.rotation.x = Math.PI / 2; hinge.position.set(-.86, .02, 0); clip.add(hinge); // bisagra con resorte atrás
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .12, 24), realMat('plasticDark', { color: '#3b4452' })); hinge.rotation.x = Math.PI / 2; hinge.position.set(-.7, .02, .56); clip.add(hinge); // bisagra: un pivote a cada lado (no atraviesa el dedo)
+    { const h2 = hinge.clone(); h2.position.z = -.56; clip.add(h2); }
     // pantalla del aparato
     const scr = document.createElement('canvas'); scr.width = 512; scr.height = 256; const sg = scr.getContext('2d'); const scrTex = new THREE.CanvasTexture(scr); scrTex.colorSpace = THREE.SRGBColorSpace;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.28, .64), new THREE.MeshBasicMaterial({ map: scrTex, color: '#69737c' }));

@@ -205,7 +205,7 @@ createDemo({
         const top = Math.max(...['V1', 'V2', 'V3', 'V4', 'V5', 'V6'].map((n) => elec[n].tip().y)) + .22 + .025 * +k[1], over = a.clone().lerp(b, .3).setY(top), side = a.clone().lerp(b, .68).setY(top * .72);
         path = [a, a.clone().add(V(0, .16, 0)), over, side, b];
         if (hug[k]) { const h = hug[k]; path = [a, ...h, over.clone().lerp(h[h.length - 1], .35).setY(top), over, side, b]; } } // electrodos del costado: el cable sigue la piel hacia el frente, entre el tórax y el brazo
-      m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'centripetal'), 60, .011, 6); };
+      m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'centripetal'), 150, .011, 10); };
     // ---- triángulo de Einthoven y vector cardiaco ----
     const triMat = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: .9, depthTest: false, toneMapped: false }); const tri = new THREE.Group(); scene.add(tri); // lados gruesos y siempre visibles: una línea fina se perdía tras el cuerpo y parecían rayas sueltas
     const sides = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 10), triMat); m.renderOrder = 18; tri.add(m); const k = new THREE.Mesh(new THREE.SphereGeometry(.055, 14, 10), triMat); k.renderOrder = 18; tri.add(k); return [m, k]; });
@@ -243,7 +243,7 @@ createDemo({
       ['V1', 'V2', 'V3', 'V4', 'V5', 'V6'].forEach((k, i) => { const v = smooth(i / 7, i / 7 + .2, S.placed); elec[k].g.visible = v > .02; elec[k].g.scale.setScalar(Math.max(.01, v)); updWire(k, v > .5); });
       // triángulo de Einthoven
       tri.visible = ci === 1 && S.limbs > .8;
-      if (tri.visible) { const a = pt.localToWorld(elec.RA.g.position.clone()), b = pt.localToWorld(elec.LA.g.position.clone()), d = pt.localToWorld(elec.LL.g.position.clone()); const hy = Math.max(a.y, b.y, d.y) + .25, P3 = [a, b, d].map((q) => q.setY(hy)); sides.forEach(([m, k], i) => { const u = P3[i], v = P3[(i + 1) % 3], e = v.clone().sub(u); m.position.copy(u).addScaledVector(e, .5); m.scale.set(1, e.length(), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), e.normalize()); k.position.copy(u); }); triMat.opacity = .5 + .4 * Math.sin(c.time * 3); }
+      if (tri.visible) { const a = pt.localToWorld(elec.RA.g.position.clone()), b = pt.localToWorld(elec.LA.g.position.clone()), d = pt.localToWorld(elec.LL.g.position.clone()); const P3 = [a, b, d].map((q) => q.setY(q.y + .09)); /* cada vértice justo sobre su electrodo, desde cualquier ángulo */ sides.forEach(([m, k], i) => { const u = P3[i], v = P3[(i + 1) % 3], e = v.clone().sub(u); m.position.copy(u).addScaledVector(e, .5); m.scale.set(1, e.length(), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), e.normalize()); k.position.copy(u); }); triMat.opacity = .5 + .4 * Math.sin(c.time * 3); }
       // vector cardiaco y eje de la derivación
       const show = S.show3d && xray.k > .3; vec.visible = leadAx.visible = leadEye.visible = show;
       if (show) { const d = dipole(p), dl = toLocal(d), len = dl.length(); const dir = len > 1e-4 ? dl.clone().normalize() : V(0, 1, 0); const sc2 = .55 * len;

@@ -208,10 +208,11 @@ createDemo({
     const cables = [padR, padL].map((pd) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), cableMat); m.castShadow = true; scene.add(m); return m; });
     const packPos = V(-2.0, .06, 2.1);
     const updCables = () => { const s0 = socket.getWorldPosition(V(0, 0, 0));
-      const ends = [padR, padL].map((pd) => pd.grp.localToWorld(pd.P.p.clone().addScaledVector(pd.t1, -pd.H2 * .5)));
+      const ends = [padR, padL].map((pd) => pd.grp.localToWorld(pd.P.p.clone().addScaledVector(pd.t1, pd.H2 * .46)));
       // los cables van por el piso hasta junto al paciente, suben y caen sobre cada parche por encima del tórax (sin atravesar el cuerpo)
       const top = Math.max(ends[0].y, ends[1].y) + .17;
       ends.forEach((end, i) => { const s1 = s0.clone().add(V(.15, 0, 0)), floor = s0.clone().lerp(end, .3); floor.y = .06 + i * .04; const rise = s0.clone().lerp(end, .58); rise.y = top * .7; const over = s0.clone().lerp(end, .82); over.y = top + i * .08;
+        const side = i ? [.7, .9, .65] : [.3, .38, .2]; floor.z += side[0]; rise.z += side[1]; over.z += side[2]; // rodean la cabeza por el lado del DEA: no cruzan la cara
         cables[i].geometry.dispose(); cables[i].geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([s1, floor, rise, over, end.clone().add(V(0, .07, 0)), end], false, 'centripetal'), 80, .024, 8); }); };
     // ---- trayectoria de la corriente (rayos X) ----
     const cur = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([PR.p.clone().addScaledVector(PR.n, -10 * SC), hc.clone().add(V(-14 * SC, 14 * SC, 7 * SC)), hc.clone(), hc.clone().add(V(28 * SC, -17 * SC, -7 * SC)), PLft.p.clone().addScaledVector(PLft.n, -10 * SC)]), 80, 7 * SC, 12), glowMat('#7fd3ff', 0));

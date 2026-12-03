@@ -361,7 +361,7 @@ createDemo({
       // pera
       bulbM.scale.set(1 - .18 * pumpSq, 1.5 - .12 * pumpSq, 1 - .18 * pumpSq); screw.rotation.x = (S.inflating ? 0 : S.dump ? 2.5 : 1.0);
       // brazalete translúcido en rayos X para ver la arteria
-      { const f = 1 - .78 * xray.k, tr = f < .99; for (const m of cuffMats) { if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = f; m.depthWrite = !tr; } }
+      { const f = 1 - .5 * xray.k, tr = f < .99; for (const m of cuffMats) { if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = f; m.depthWrite = !tr; } }
       // brazalete: inflado y colocación
       if (S.place < 1) S.place = Math.min(1, S.place + rdt / 2.6);
       const pl = smooth(0, 1, S.place);
