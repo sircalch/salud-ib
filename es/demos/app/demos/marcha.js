@@ -159,7 +159,7 @@ createDemo({
       // rodilla: muslo y pierna se solapan ~10 cm y sus bordes irregulares asomaban al flexionar (dientes y grietas). Cada pieza se recorta con un plano recto
       // a la altura de la articulación: en ese plano los dos tienen el mismo peso de esqueleto, así que se encuentran sin abrirse.
       { const yc = K.y, shk = geos[1].attributes.position; geos[1].setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: shk.count }, (_, i) => shk.getY(i)), 1));
-        addBandCut(skins[0].userData.real.material, -99, yc - .03); addBandCut(skins[1].userData.real.material, yc + .03, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#4a2a20'); }
+        addBandCut(skins[0].userData.real.material, -99, yc - .03); addBandCut(skins[1].userData.real.material, yc + .03, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#92604c'); }
       const seam = seamPairs(geos[0], geos[1], .004);
       const mT = new THREE.Matrix4(), mS = new THREE.Matrix4(), mF = new THREE.Matrix4(), v1 = V(0, 0, 0), v2 = V(0, 0, 0), v3 = V(0, 0, 0);
       let frameN = 0;

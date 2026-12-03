@@ -130,7 +130,7 @@ createDemo({
     }
     // rodilla: recorte recto de muslo y pierna a la altura de la articulación (ver Marcha)
     { const yc = K.y, shk = SK.geo.shank.attributes.position; SK.geo.shank.setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: shk.count }, (_, i) => shk.getY(i)), 1));
-      addBandCut(skins[0].userData.real.material, -99, yc - .03); addBandCut(skins[1].userData.real.material, yc + .03, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#4a2a20'); }
+      addBandCut(skins[0].userData.real.material, -99, yc - .03); addBandCut(skins[1].userData.real.material, yc + .03, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#92604c'); }
     const allMuscles = () => [...muscles, ...back, tibA];
     c.state.applyLayer = () => { const L = S.layer, xr = xray.k > .05; skins.forEach((m) => (m.visible = L === 'skin')); allMuscles().forEach((m) => (m.visible = L === 'muscle' || (L === 'skin' && xr))); bones.forEach((m) => (m.visible = L !== 'skin' || xr)); };
     c.state.applyLayer();
