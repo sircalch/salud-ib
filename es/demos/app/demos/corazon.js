@@ -129,8 +129,8 @@ createDemo({
     add(G.cardiacVeins, C.pulm, 'vein', { color: '#4b4f8a' }, .05);
     // los vasos grandes se disuelven antes de llegar al piso (en lugar de atravesarlo con un corte plano)
     const big = (geo, col, kind, fade) => { const m = holoMesh(geo, kind === 'artery' ? C.aorta : C.pulm, { real: kind, realOpts: { color: col }, noHolo: true, ghost: .3, shadow: true }); heart.add(m); fadeBy(m.userData.real.material, { ...fade, alpha: true }); return m; }; // sin holograma: en rayos X se ve el propio tejido translúcido, con extremos disueltos
-    big(G.aorta, '#88363b', 'artery', { below: [-1.25, -1.9], far: [0, .3, 0, 2.05, 2.45] }); big(G.pulmArtery, '#3d4670', 'vein', { far: [0, .3, 0, 1.75, 2.45] }); big(G.pulmVeins, '#7d3238', 'artery', { far: [0, .3, 0, 1.75, 2.45] });
-    big(G.svc, '#363c64', 'vein', { above: [1.35, 1.9], far: [0, .3, 0, 1.55, 1.95] }); big(G.ivc, '#363c64', 'vein', { below: [-1.25, -1.9] });
+    big(G.aorta, '#88363b', 'artery', { below: [-1.25, -1.9], far: [0, .3, 0, 2.05, 2.45] }); big(G.pulmArtery, '#3d4670', 'vein', { far: [0, .3, 0, 1.35, 1.95] }); big(G.pulmVeins, '#7d3238', 'artery', { far: [0, .3, 0, 1.75, 2.45] });
+    big(G.svc, '#363c64', 'vein', { above: [1.3, 1.76], far: [0, .3, 0, 1.55, 1.95] }); big(G.ivc, '#363c64', 'vein', { below: [-1.25, -1.9] });
     add(G.valves, '#ffe3c4', 'cartilage', { color: '#d9c7ae' }, .12);
 
     // Sistema de conducción
