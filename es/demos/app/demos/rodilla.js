@@ -87,10 +87,12 @@ createDemo({
     // piel real de la pierna (dividida en la rodilla para que cada parte siga a su hueso)
     const SK = await loadPack('legskin', { center: [-80, -78, 405], scale: 1 / 190 });
     weldBorders(SK.geo.thigh, SK.geo.shank, .06); SK.geo.thigh = subdivideSmooth(SK.geo.thigh); SK.geo.shank = subdivideSmooth(SK.geo.shank); // una pasada de subdivisión: caras más pequeñas, sin facetas con luz rasante
+    // detrás de la rodilla la mezcla es más ancha: al flexionar queda un pliegue redondeado y la pantorrilla no se monta sobre el muslo
+    const kw = (y, z) => { const h = .14 + .24 * smooth(-.02, .22, K.z - z); return smooth(K.y - h, K.y + h, y); };
     // skinning lineal: cada vértice mezcla la rotación del muslo y de la pierna según su distancia a la rodilla
     const skins = ['thigh', 'shank'].map((k) => mk(leg, SK.geo[k], '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }));
     const skinD = ['thigh', 'shank'].map((k) => { const pa = SK.geo[k].attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count);
-      for (let i = 0; i < pa.count; i++) w[i] = smooth(K.y - .14, K.y + .14, b[i * 3 + 1]); return { pa, b, w }; });
+      for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]); return { pa, b, w }; });
     const va = new THREE.Vector3(), vb = new THREE.Vector3();
     const seam = seamPairs(SK.geo.thigh, SK.geo.shank, .004);
     let lastQ = '';
@@ -102,7 +104,7 @@ createDemo({
     let shortsG = null;
     { const NL = String.fromCharCode(10), MID = (0 - (-80)) / 190;
       const src = SK.geo.thigh, sp = src.attributes.position, ix = src.index.array; let yMax = -1e9; for (let i = 0; i < sp.count; i++) yMax = Math.max(yMax, sp.getY(i));
-      const yT = yMax - .16, yS = K.y + (yT - K.y) * .5;
+      const yT = yMax - .16, yS = K.y + (yT - K.y) * .5; c.state.topY = yT - .2;
       const cutMat = (m, lo, hi, groin) => { m.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute float aBy;' + NL + 'attribute float aBx;' + NL + 'varying float vBy;' + NL + 'varying float vBx;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + 'vBy = aBy; vBx = aBx;');
         sh.fragmentShader = 'varying float vBy;' + NL + 'varying float vBx;' + NL + sh.fragmentShader.replace('void main() {', 'void main() {' + NL + ` if (vBy < ${lo.toFixed(4)} || vBy > ${hi.toFixed(4)}) discard;` + (groin ? ` if (vBy > ${yS.toFixed(4)} && vBx > ${(MID - .16).toFixed(4)}) discard;` : '')); };
         m.customProgramCacheKey = () => `kcut${lo.toFixed(3)}_${hi.toFixed(3)}_${groin ? 1 : 0}`; m.needsUpdate = true; };
@@ -133,12 +135,17 @@ createDemo({
       addBandCut(skins[0].userData.real.material, -99, yc + .19); addBandCut(skins[1].userData.real.material, yc - .19, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#92604c');
       // la unión se cubre con una sola superficie continua
       const kg = skinSleeve([SK.geo.thigh, SK.geo.shank], yc, .2, .19), kn = mk(leg, kg, '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }); kn.userData.real.castShadow = false; addBackfaceTint(kn.userData.real.material, '#92604c'); skins.push(kn);
-      const pa = kg.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = smooth(K.y - .14, K.y + .14, b[i * 3 + 1]); skinD.push({ pa, b, w, geo: kg }); }
+      const pa = kg.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]); skinD.push({ pa, b, w, geo: kg }); }
     const allMuscles = () => [...muscles, ...back, tibA];
+    // los músculos que cruzan la rodilla se doblan con la misma mezcla que la piel: rígidos, sus puntas salían por delante al flexionar
+    for (const m of allMuscles()) { leg.add(m); const geo = m.userData.real.geometry, pa = geo.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]); skinD.push({ pa, b, w, geo }); }
     c.state.applyLayer = () => { const L = S.layer, xr = xray.k > .05; skins.forEach((m) => (m.visible = L === 'skin')); allMuscles().forEach((m) => (m.visible = L === 'muscle' || (L === 'skin' && xr))); bones.forEach((m) => (m.visible = L !== 'skin' || xr)); };
     c.state.applyLayer();
     const patGroup = new THREE.Group(), pivotP = new THREE.Group(); pivotP.position.copy(K); leg.add(pivotP); pivotP.add(patGroup); patGroup.position.copy(K).negate();
     const patella = mk(patGroup, G.patella, C.bone, 'bone', .9); bones.push(patella);
+    // en la vista de piel con rayos X, músculos y hueso se cortan a la altura del short (no asoman por arriba)
+    const topPlane = new THREE.Plane(V(0, -1, 0), 999);
+    for (const root of [thigh, skins[0], ...allMuscles()]) root.traverse((o) => { for (const m of [].concat(o.material || [])) m.clippingPlanes = [topPlane]; });
     // pie simple y escalón
 
     const stepTop = ankle.y - .36;
@@ -178,8 +185,9 @@ createDemo({
       if (angSlider && c.chapter() === 2) S.target = +angSlider.input.value;
       S.theta = lerp(S.theta, S.target, 1 - Math.exp(-rdt * (S.holding ? 2.2 : 3)));
       const th = S.theta * Math.PI / 180;
-      pivotT.quaternion.setFromAxisAngle(ax, -th / 2); pivotS.quaternion.setFromAxisAngle(ax, th / 2); if (S.layer === 'skin' || xray.k > .05) c.state.skinDeform?.(pivotT.quaternion, pivotS.quaternion); if (S.layer === 'skin') c.state.applyLayer(); pivotP.quaternion.setFromAxisAngle(ax, -th * .1);
+      pivotT.quaternion.setFromAxisAngle(ax, -th / 2); pivotS.quaternion.setFromAxisAngle(ax, th / 2); c.state.skinDeform?.(pivotT.quaternion, pivotS.quaternion); if (S.layer === 'skin') c.state.applyLayer(); pivotP.quaternion.setFromAxisAngle(ax, -th * .1);
             leg.updateMatrixWorld(true);
+      if (S.layer === 'skin') topPlane.set(V(0, -1, 0), c.state.topY).applyMatrix4(thigh.matrixWorld); else topPlane.set(V(0, -1, 0), 999);
       const W = (obj, p) => leg.worldToLocal(obj.localToWorld(p.clone()));
       const pc = W(patGroup, patC), qb = W(thigh, quadBottom), tub = W(shank, tuberosity), kL = K.clone(), hipL = W(thigh, hip);
       { const pTop = pc.clone().add(V(0, patR * .35, patR * .25)); place(qt, qb.clone().add(qb.clone().sub(pTop).multiplyScalar(.35)), pTop); } place(pt, pc.clone().add(V(0, -patR * .6, 0)), tub);

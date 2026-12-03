@@ -117,11 +117,13 @@ createDemo({
         calf: [mk(shankRaw, G.calf, C.mus, 'muscle', .08)], tibA: [mk(shankRaw, G.tibAnt, C.mus, 'muscle', .08)], fib: [mk(shankRaw, G.fibLong, C.mus, 'muscle', .08)]
       };
       Object.values(M).flat().forEach((m) => { m.userData.real.material.emissive = new THREE.Color('#b3261c'); });
+      // detrás de la rodilla la mezcla es más ancha (pliegue redondeado)
+      const kw = (y, z) => { const h = .14 + .18 * smooth(-.02, .22, K.z - z); return smooth(K.y - h, K.y + h, y); };
       // piel con skinning de tres segmentos (muslo, pierna, pie); cada pierna deforma su propia copia
       const geos = ['thigh', 'shank'].map((k) => (mirror ? SK.geo[k].clone() : SK.geo[k]));
       const skins = geos.map((geo) => mk(leg, geo, '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }));
       const skinD = geos.map((geo) => { const pa = geo.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { const y = b[i * 3 + 1]; const wt = smooth(K.y - .14, K.y + .14, y), wf = (1 - smooth(A.y - .02, A.y + .1, y)) * (1 - wt); w[i * 3] = wt; w[i * 3 + 2] = wf; w[i * 3 + 1] = Math.max(0, 1 - wt - wf); } return { pa, b, w, n, geo }; });
+        for (let i = 0; i < n; i++) { const y = b[i * 3 + 1]; const wt = kw(y, b[i * 3 + 2]), wf = (1 - smooth(A.y - .02, A.y + .1, y)) * (1 - wt); w[i * 3] = wt; w[i * 3 + 2] = wf; w[i * 3 + 1] = Math.max(0, 1 - wt - wf); } return { pa, b, w, n, geo }; });
       // short deportivo: copia de la piel del muslo superior y la pelvis, separada 6 mm hacia afuera y deformada igual que la piel.
       // Los bordes se recortan en el shader según la altura original (y de reposo), así quedan rectos; arriba lo cierra una tapa.
       { const src = geos[0], sp = src.attributes.position, ix = src.index.array, yS = K.y + (H.y - K.y) * .48;
@@ -162,7 +164,11 @@ createDemo({
         addBandCut(skins[0].userData.real.material, -99, yc + .19); addBandCut(skins[1].userData.real.material, yc - .19, 99); for (const k of [0, 1]) addBackfaceTint(skins[k].userData.real.material, '#92604c');
         // la unión se cubre con una sola superficie continua
         const kg = skinSleeve([geos[0], geos[1]], yc, .2, .19), kn = mk(leg, kg, '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }); kn.userData.real.castShadow = false; addBackfaceTint(kn.userData.real.material, '#92604c'); skins.push(kn);
-        const pa = kg.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const y = b[i * 3 + 1], wt = smooth(K.y - .14, K.y + .14, y); w[i * 3] = wt; w[i * 3 + 1] = 1 - wt; } skinD.push({ pa, b, w, n, geo: kg }); }
+        const pa = kg.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const y = b[i * 3 + 1], wt = kw(y, b[i * 3 + 2]); w[i * 3] = wt; w[i * 3 + 1] = 1 - wt; } skinD.push({ pa, b, w, n, geo: kg }); }
+      // los músculos de la pierna se doblan con los mismos pesos que la piel (rígidos, sus puntas salían por la rodilla); cada pierna con su copia
+      for (const m of [...M.quads, ...M.hams, ...M.medial, ...M.calf, ...M.tibA, ...M.fib]) { const geo = m.userData.real.geometry.clone(); m.traverse((o) => { if (o.geometry === m.userData.real.geometry && o !== m.userData.real) o.geometry = geo; }); m.userData.real.geometry = geo; leg.add(m);
+        const pa = geo.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { const y = b[i * 3 + 1], wt = kw(y, b[i * 3 + 2]), wf = (1 - smooth(A.y - .02, A.y + .1, y)) * (1 - wt); w[i * 3] = wt; w[i * 3 + 2] = wf; w[i * 3 + 1] = Math.max(0, 1 - wt - wf); } skinD.push({ pa, b, w, n, geo }); }
       const seam = seamPairs(geos[0], geos[1], .004);
       const mT = new THREE.Matrix4(), mS = new THREE.Matrix4(), mF = new THREE.Matrix4(), v1 = V(0, 0, 0), v2 = V(0, 0, 0), v3 = V(0, 0, 0);
       let frameN = 0;
@@ -243,7 +249,7 @@ createDemo({
       const T = 120 / S.cadence; // segundos por ciclo (dos pasos)
       S.cyc = (S.cyc + dt / T * 100) % 100; const x = S.cyc;
       pose(x);
-      if (S.layer === 'skin' || xray.k > .05) deformSkin();
+      if (S.layer !== 'bone' || xray.k > .05) deformSkin();
       if (S.layer === 'skin') c.state.applyLayer();
       floor.position.z = (floor.position.z - dt * stanceDz / (.4 * T)) % 5; // la banda acompaña al pie de apoyo
       const act = { quads: EMG.quads(x), hams: EMG.hams(x), calf: EMG.calf(x), tibA: EMG.tibA(x), medial: EMG.medial(x), fib: EMG.fib(x), glut: EMG.glut(x) };

@@ -34,16 +34,23 @@ export function holoMat(color, o = {}) {
       uRim: { value: o.rim ?? .9 }, uPow: { value: o.power ?? 2.2 }, uScan: { value: o.scan ?? .12 },
       uBoost: { value: 0 }, uInt: { value: o.intensity ?? 1 }, uScanF: { value: o.scanFreq ?? 40 }
     },
-    vertexShader: `varying vec3 vN;varying vec3 vV;varying vec3 vW;
-      void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vV=mv.xyz;vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*mv;}`,
+    vertexShader: `#include <clipping_planes_pars_vertex>
+varying vec3 vN;varying vec3 vV;varying vec3 vW;
+      void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vV=mv.xyz;vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*mv;vec4 mvPosition=mv;
+      #include <clipping_planes_vertex>
+      }`,
     fragmentShader: `uniform vec3 uColor;uniform float uTime,uOpacity,uRim,uPow,uScan,uBoost,uInt,uScanF;varying vec3 vN;varying vec3 vV;varying vec3 vW;
-      void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(-vV))),uPow);
+      #include <clipping_planes_pars_fragment>
+     
+      void main(){
+      #include <clipping_planes_fragment>
+      float f=pow(1.-abs(dot(normalize(vN),normalize(-vV))),uPow);
       float s=smoothstep(.85,1.,.5+.5*sin(vW.y*uScanF-uTime*2.5));
       float a=uOpacity*1.6+f*uRim*.75+s*uScan*.6+uBoost*.35;
       float lit=.55+.45*max(dot(normalize(vN),normalize(vec3(.4,.8,.5))),0.);
       vec3 c=uColor*(.32+f*.95+uBoost*1.2)*uInt*lit;
       gl_FragColor=vec4(c,clamp(a,0.,1.));}`,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    clipping: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
   });
   timed.push(m); return m;
 }
@@ -812,7 +819,7 @@ export function createDemo(cfg) {
       if (reduced) controls.autoRotate = false; // respeta «reducir movimiento»
       controls.update();
       xray.k += ((xrayOn ? 1 : 0) - xray.k) * (1 - Math.exp(-rdt * 6));
-      for (const it of xrayItems) { const m = it.real.material; if (it.base == null) it.base = m.opacity; const op = it.base * (1 - (1 - it.ghost) * xray.k), tr = op < .999 || m.transmission > 0 || !!m.userData.keepT; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = op; m.depthWrite = op > .6 && !m.userData.keepT; it.real.castShadow = op > .6 && it.base > .9; }
+      for (const it of xrayItems) { const m = it.real.material; if (it.base == null) it.base = m.opacity; const op = it.base * (1 - (1 - it.ghost) * xray.k), tr = op < .999 || m.transmission > 0 || !!m.userData.keepT; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = op; m.depthWrite = op > .6; /* también los desvanecidos: sin profundidad, la pared trasera de un vaso se pintaba sobre la delantera */ it.real.castShadow = op > .6 && it.base > .9; }
       for (const f of updaters) f(dt, rdt);
       if (!paused && ci >= 0 && !isThumb) {
         const ch = chapters[ci]; lineT += rdt;
