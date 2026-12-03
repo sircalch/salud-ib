@@ -1,5 +1,5 @@
 // Demo: El corazón eléctrico / The electric heart — modelo anatómico real (BodyParts3D)
-import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, fadeEdges, fadeBy, holoMesh, pulseMat, glowMat, pointsMat, gridFloor, sweepTrace, loadPack, xray, BP3D_CREDIT, clamp, smooth, lang } from '../core.js';
+import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, fadeEdges, pruneFloating, fadeBy, holoMesh, pulseMat, glowMat, pointsMat, gridFloor, sweepTrace, loadPack, xray, BP3D_CREDIT, clamp, smooth, lang } from '../core.js';
 
 const C = { vent: '#ff5a6e', elec: '#ffe66d', pulm: '#6f8bff', aorta: '#ff3b5c' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -86,7 +86,7 @@ createDemo({
     const { scene } = c;
     scene.add(gridFloor('#ff4d6d', 40, -2.0));
     const box = [[-75, -215, 1150], [120, -30, 1365]];
-    const P = await loadPack('heart', { center: [21.5, -121.9, 1237], scale: 1 / 45, crop: { aorta: [[-40, -200, 1150], [70, -40, 1360]], ivc: [[-60, -200, 1150], [40, -40, 1260]], pulmArtery: [[-62, -175, 1225], [88, -60, 1345]], pulmVeins: [[-25, -150, 1195], [80, -55, 1290]], svc: box } });
+    const P = await loadPack('heart', { center: [21.5, -121.9, 1237], scale: 1 / 45, crop: { aorta: [[-40, -200, 1150], [70, -40, 1360]], ivc: [[-60, -200, 1150], [40, -40, 1260]], pulmArtery: [[-95, -205, 1185], [125, -15, 1380]], pulmVeins: [[-68, -190, 1158], [118, -15, 1340]], svc: box } });
     const heart = new THREE.Group(); scene.add(heart);
     const G = P.geo;
     removeInternalCaps(G.aorta); G.aorta = bridgeSeam(G.aorta, 1.452, 2, (x, z) => (z < -.65 ? 1 : 0)); // la aorta del modelo son dos piezas; la de abajo tenía una tapa plana que se veía por dentro del arco
@@ -129,8 +129,8 @@ createDemo({
     add(G.cardiacVeins, C.pulm, 'vein', { color: '#4b4f8a' }, .05);
     // los vasos grandes se disuelven antes de llegar al piso (en lugar de atravesarlo con un corte plano)
     const big = (geo, col, kind, fade) => { const m = holoMesh(geo, kind === 'artery' ? C.aorta : C.pulm, { real: kind, realOpts: { color: col }, noHolo: true, ghost: .3, shadow: true }); heart.add(m); fadeBy(m.userData.real.material, { ...fade, alpha: true }); m.userData.real.material.side = THREE.DoubleSide; /* por dentro del vaso se ve pared, no un hueco */ if (fade.edge) fadeEdges(m.userData.real.material, fade.edge); return m; }; // sin holograma: en rayos X se ve el propio tejido translúcido, con extremos disueltos
-    big(G.aorta, '#88363b', 'artery', { below: [-1.25, -1.9], far: [0, .3, 0, 2.05, 2.45] }); cleanCutVessel(G.pulmArtery); cleanCutVessel(G.pulmVeins); // sin trozos sueltos y con los bordes del recorte disueltos
-    big(G.pulmArtery, '#3d4670', 'vein', { xlow: [-1.45, -1.82], far: [0, .3, 0, 1.95, 2.4], edge: .16 }); big(G.pulmVeins, '#7d3238', 'artery', { far: [0, .3, 0, 1.3, 1.9], edge: .22 });
+    big(G.aorta, '#88363b', 'artery', { below: [-1.25, -1.9], far: [0, .3, 0, 2.05, 2.45] }).userData.real.renderOrder = -.3; cleanCutVessel(G.pulmArtery); cleanCutVessel(G.pulmVeins); pruneFloating(G.pulmArtery, { r1: 1.95 }); pruneFloating(G.pulmVeins, { r1: 1.8 }); // sin trozos sueltos y con los bordes del recorte disueltos
+    big(G.pulmArtery, '#3d4670', 'vein', { far: [0, .3, 0, 1.55, 1.95], edge: .14 }).userData.real.renderOrder = -.2; big(G.pulmVeins, '#7d3238', 'artery', { far: [0, .3, 0, 1.3, 1.8], edge: .2 }).userData.real.renderOrder = -.1; // del más sólido al más tenue: un extremo casi transparente no borra lo que tiene detrás
     big(G.svc, '#363c64', 'vein', { above: [1.66, 1.86], far: [0, .3, 0, 1.9, 2.3] }).userData.real.renderOrder = 2; /* se pinta después de la arteria que pasa por detrás: sin huecos negros */ big(G.ivc, '#363c64', 'vein', { below: [-1.25, -1.9] });
     add(G.valves, '#ffe3c4', 'cartilage', { color: '#d9c7ae' }, .12);
 

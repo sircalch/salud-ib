@@ -413,6 +413,20 @@ export function cleanCutVessel(geo, minFaces = 120) {
   for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let best = 1; for (const j of R) { const dx = p.getX(j) - x, dy = p.getY(j) - y, dz = p.getZ(j) - z, q = dx * dx + dy * dy + dz * dz; if (q < best) best = q; } d[i] = Math.sqrt(best); }
   geo.setIndex(keep); geo.setAttribute('aEdge', new THREE.BufferAttribute(d, 1)); return geo;
 }
+// Quita islas flotantes: considera solo lo que se ve (dentro de la esfera de desvanecido y, si hay, detrás del plano de corte)
+// y conserva las piezas que siguen unidas al tronco (algún vértice a menos de `core` del centro).
+export function pruneFloating(geo, { center = [0, .3, 0], r1 = 2, core = 1, plane = null, minFaces = 40 } = {}) {
+  const p = geo.attributes.position, ix = geo.index.array, n = p.count, id = new Int32Array(n), m = new Map(), d = new Float32Array(n), see = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4); if (!m.has(k)) m.set(k, i); id[i] = m.get(k);
+    d[i] = Math.hypot(x - center[0], y - center[1], z - center[2]); see[i] = d[i] < r1 && (!plane || plane.normal.x * x + plane.normal.y * y + plane.normal.z * z + plane.constant >= 0) ? 1 : 0; }
+  const par = Int32Array.from({ length: n }, (_, i) => i), find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  const vis = []; for (let f = 0; f < ix.length; f += 3) if (see[ix[f]] || see[ix[f + 1]] || see[ix[f + 2]]) vis.push(f);
+  for (const f of vis) { const t = [ix[f], ix[f + 1], ix[f + 2]].filter((i) => see[i]); for (let k = 1; k < t.length; k++) par[find(id[t[k]])] = find(id[t[0]]); }
+  const root = (f) => find(id[see[ix[f]] ? ix[f] : see[ix[f + 1]] ? ix[f + 1] : ix[f + 2]]), size = new Map(), near = new Set();
+  for (const f of vis) { const r = root(f); size.set(r, (size.get(r) || 0) + 1); if (Math.min(d[ix[f]], d[ix[f + 1]], d[ix[f + 2]]) < core) near.add(r); }
+  const keep = []; for (const f of vis) { const r = root(f); if (near.has(r) && size.get(r) >= minFaces) keep.push(ix[f], ix[f + 1], ix[f + 2]); }
+  geo.setIndex(keep); return geo;
+}
 export function fadeEdges(mat, width = .14) {
   const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, NL = String.fromCharCode(10); mat.userData.keepT = true; mat.transparent = true;
   mat.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.vertexShader = 'attribute float aEdge;' + NL + 'varying float vEdge;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vEdge = aEdge;');

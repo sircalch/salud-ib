@@ -1,5 +1,5 @@
 // Demo: Válvulas y ruidos del corazón / Heart valves and sounds — corazón, válvulas y piel reales (BodyParts3D)
-import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, fadeEdges, fadeBy, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, fadeEdges, pruneFloating, fadeBy, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CEN = [21.5, -121.9, 1237], SC = 1 / 45;
@@ -67,7 +67,7 @@ createDemo({
     const { scene } = c; scene.add(gridFloor('#ff4d6d', 40, -2.4));
     const box = [[-75, -215, 1150], [120, -30, 1365]];
     const [H, VP, CH] = await Promise.all([
-      loadPack('heart', { center: CEN, scale: SC, crop: { aorta: [[-40, -200, 1150], [70, -40, 1360]], ivc: [[-60, -200, 1150], [40, -40, 1260]], pulmArtery: [[-62, -175, 1225], [88, -60, 1345]], pulmVeins: [[-25, -150, 1195], [80, -55, 1290]], svc: box } }),
+      loadPack('heart', { center: CEN, scale: SC, crop: { aorta: [[-40, -200, 1150], [70, -40, 1360]], ivc: [[-60, -200, 1150], [40, -40, 1260]], pulmArtery: [[-95, -205, 1185], [125, -15, 1380]], pulmVeins: [[-68, -190, 1158], [118, -15, 1340]], svc: box } }),
       loadPack('valves', { center: CEN, scale: SC }), loadPack('body', { center: CEN, scale: SC })]);
     removeInternalCaps(H.geo.aorta); H.geo.aorta = bridgeSeam(H.geo.aorta, 1.452, 2, (x, z) => (z < -.65 ? 1 : 0)); for (const k of ['aorta', 'pulmArtery', 'pulmVeins', 'svc', 'ivc']) cleanCutVessel(H.geo[k]);
     const toT = (x, y, z) => V((x - CEN[0]) * SC, (z - CEN[2]) * SC, -(y - CEN[1]) * SC);
@@ -75,10 +75,10 @@ createDemo({
     // corazón real y opaco, abierto en un corte frontal: se quita la mitad anterior para ver las cuatro válvulas (como una pieza de anatomía)
     const cut = new THREE.Plane(V(0, 0, -1), 0);
     const add = (geo, color, real, { fade, ...mo } = {}, inner = '#4a1418') => { const m = new THREE.Mesh(geo, realMat(real, { ...mo, side: THREE.FrontSide, clippingPlanes: [cut], clipShadows: true })); m.castShadow = m.receiveShadow = true; heart.add(m);
-      const cav = new THREE.Mesh(geo, realMat(real, { color: inner, roughness: .82, clearcoat: 0, sheen: 0, side: THREE.BackSide, clippingPlanes: [cut] })); heart.add(cav); if (fade) for (const mm of [m.material, cav.material]) { fadeBy(mm, { ...fade, alpha: true }); if (!fade.noEdges) fadeEdges(mm, fade.edge); mm.depthWrite = true; } return m; }; // por dentro: cavidad mate y en sombra
+      const cav = new THREE.Mesh(geo, realMat(real, { color: inner, roughness: .82, clearcoat: 0, sheen: 0, side: THREE.BackSide, clippingPlanes: [cut] })); heart.add(cav); if (fade) for (const mm of [m.material, cav.material]) { fadeBy(mm, { ...fade, alpha: true }); if (!fade.noEdges) fadeEdges(mm, fade.edge); mm.depthWrite = true; } if (fade?.order !== undefined) m.renderOrder = cav.renderOrder = fade.order; return m; }; // por dentro: cavidad mate y en sombra
     add(H.geo.wall, '#ff5a6e', 'muscle', { roughness: .5, clearcoat: .25, clearcoatRoughness: .4 }); add(H.geo.coronary, '#ff3b5c', 'artery', { color: '#a0202c' });
-    add(H.geo.aorta, '#ff3b5c', 'artery', { color: '#c4978c', fade: { below: [-1.25, -1.9], far: [0, .3, 0, 2.05, 2.45], noEdges: true } }, '#7a4a46'); add(H.geo.pulmArtery, '#6f8bff', 'vein', { color: '#b0827f', fade: { xlow: [-1.45, -1.82], far: [0, .3, 0, 1.95, 2.4], edge: .18 } }, '#6e4442');
-    add(H.geo.pulmVeins, '#ff3b5c', 'vein', { color: '#9c5a5e', fade: { far: [0, .3, 0, 1.25, 1.85], edge: .24 } }); add(H.geo.svc, '#6f8bff', 'vein', { color: '#6d5a78', fade: { above: [1.66, 1.86] } }).renderOrder = 2; add(H.geo.ivc, '#6f8bff', 'vein', { color: '#6d5a78', fade: { below: [-1.25, -1.9] } });
+    add(H.geo.aorta, '#ff3b5c', 'artery', { color: '#c4978c', fade: { below: [-1.25, -1.9], far: [0, .3, 0, 2.05, 2.45], noEdges: true, order: -.3 } }, '#7a4a46'); add(H.geo.pulmArtery, '#6f8bff', 'vein', { color: '#b0827f', fade: { far: [0, .3, 0, 1.35, 1.72], edge: .14, order: -.2 } }, '#6e4442');
+    add(H.geo.pulmVeins, '#ff3b5c', 'vein', { color: '#9c5a5e', fade: { far: [0, .3, 0, 1.15, 1.65], edge: .2, order: -.1 } }); add(H.geo.svc, '#6f8bff', 'vein', { color: '#6d5a78', fade: { above: [1.66, 1.86], order: -.05 } }); /* los vasos se pintan del más sólido al más tenue (sin huecos negros) y antes de la piel del tórax */ add(H.geo.ivc, '#6f8bff', 'vein', { color: '#6d5a78', fade: { below: [-1.25, -1.9] } });
     // válvulas reales + aórtica reconstruida
     const valveMat = (col) => realMat('cartilage', { color: col, roughness: .62, clearcoat: .15, side: THREE.DoubleSide, emissive: col, emissiveIntensity: .0 });
     const valves = {};
@@ -87,6 +87,7 @@ createDemo({
       const grp = new THREE.Group(); grp.position.copy(ctr); heart.add(grp); const mesh = new THREE.Mesh(geo, valveMat(col)); grp.add(mesh); valves[k] = { grp, mesh, ctr };
     }
     { const zs = ['tricuspid', 'mitral', 'pulmonary'].map((k) => valves[k].ctr.z); cut.constant = Math.max(...zs) - .02; }
+    pruneFloating(H.geo.pulmArtery, { r1: 1.72, plane: cut }); pruneFloating(H.geo.pulmVeins, { r1: 1.65, plane: cut });
     const nearest = (geo, ref) => { const pa = geo.attributes.position, t = V(0, 0, 0), b = V(0, 0, 0); let d = 1e9; for (let i = 0; i < pa.count; i++) { t.fromBufferAttribute(pa, i); const e = t.distanceToSquared(ref); if (e < d) { d = e; b.copy(t); } } return b; };
     const aoRoot = nearest(H.geo.aorta, valves.mitral.ctr.clone().lerp(valves.pulmonary.ctr, .5)); const aoUp = nearest(H.geo.aorta, aoRoot.clone().add(V(0, .6, 0))).sub(aoRoot).normalize();
     const aoG = new THREE.Group(); aoG.position.copy(aoRoot); aoG.quaternion.setFromUnitVectors(V(0, 1, 0), aoUp); heart.add(aoG);
