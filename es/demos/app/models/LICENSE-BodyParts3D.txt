@@ -32,7 +32,7 @@ Partes FMA incluidas / FMA parts included:
   45957, 45960, 22558 (gastrocnemius, soleus), 22354, 43883 (sartorius, gracilis), 22552, 65018 (fibularis longus, tibialis posterior)
 - finger: 24451, 24455, 24460 (phalanges of right index finger)
 - costal: 7875, 7886, 7913, 7976, 8070, 8194, 8248 (right costal cartilages 1-7), 8005, 8031, 8058, 8167,
-  8112, 8221, 8275 (left costal cartilages 1-7)
+  8112, 8221, 8275 (left costal cartilages 1-7), 7486 (manubrium of sternum)
 - pvessels: 66326 (pulmonary artery tree), 66643 (pulmonary veins)
 - legskin: 7163 (skin), cropped to the right thigh and leg
 - valves: 7234 (tricuspid valve), 7235 (mitral valve), 7246 (pulmonary valve)

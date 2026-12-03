@@ -133,7 +133,7 @@ createDemo({
     const add = (geo, kind, opts, ghost, color = '#ffb38a', parent = pt) => { const m = holoMesh(geo, color, { real: kind, realOpts: opts, ghost, opacity: .012, rim: .4, intensity: .6, edges: false }); parent.add(m); return m; };
     const skin = add(UB.geo.skin, 'skin', { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, .07);
     for (const k of ['ribsR', 'ribsL', 'sternum', 'spine']) add(TX.geo[k], 'bone', {}, .55, '#ffe9c7');
-    { const CC = await loadPack('costal', { center: CEN, scale: SC }); for (const k of ['cartR', 'cartL']) add(CC.geo[k], 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .5, '#e0f2f1'); }
+    { const CC = await loadPack('costal', { center: CEN, scale: SC }); for (const k of ['cartR', 'cartL']) add(CC.geo[k], 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .5, '#e0f2f1'); add(CC.geo.manubrium, 'bone', {}, .55, '#ffe9c7'); }
     const heart = new THREE.Group(); pt.add(heart);
     const wall = holoMesh(H.geo.wall, '#ff5a6e', { real: 'muscle', ghost: .55, opacity: .015, rim: .45, intensity: .75, edges: false }); heart.add(wall);
     const wallMat = wall.userData.real.material; wallMat.emissive = new THREE.Color('#ff3040'); wallMat.emissiveIntensity = 0;

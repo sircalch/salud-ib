@@ -77,7 +77,7 @@ createDemo({
     const G = P.geo;
     const mk = (geo, color, real, opts, ghost) => { const m = holoMesh(geo, color, { real, realOpts: opts, ghost, opacity: .015, rim: .45, intensity: .75, edges: false }); torso.add(m); return m; };
     mk(G.ribsR, '#cbd5e1', 'bone', {}, .1); mk(G.ribsL, '#cbd5e1', 'bone', {}, .1); mk(G.spine, '#cbd5e1', 'bone', {}, .15); mk(G.sternum, '#cbd5e1', 'bone', {}, .12);
-    { const CC = await loadPack('costal', { center: CEN, scale: SC }); mk(CC.geo.cartR, '#e0f2f1', 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .12); mk(CC.geo.cartL, '#e0f2f1', 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .12); }
+    { const CC = await loadPack('costal', { center: CEN, scale: SC }); mk(CC.geo.cartR, '#e0f2f1', 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .12); mk(CC.geo.cartL, '#e0f2f1', 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .12); mk(CC.geo.manubrium, '#cbd5e1', 'bone', {}, .12); }
     const lungs = [mk(G.lungR, '#7dd3fc', 'lung', {}, .35), mk(G.lungL, '#7dd3fc', 'lung', {}, .35)];
     mk(G.heart, '#ff5a6e', 'muscle', {}, .25); mk(G.trachea, '#e0f7ff', 'cartilage', {}, .5);
     const bron = holoMesh(G.bronchi, '#e0f7ff', { real: 'cartilage', realOpts: { color: '#e9d8cf' }, ghost: .8, opacity: .05, rim: .6, edges: false, shadow: false }); torso.add(bron);
