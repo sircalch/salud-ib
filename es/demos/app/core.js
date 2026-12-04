@@ -553,6 +553,19 @@ function alongVessel(geo, C, from) {
   for (let it = 0; it < 12; it++) { const cp = d.slice(); for (let i = 0; i < n; i++) if (id[i] === i && !src[i] && nb[i].size) { let s = 0; for (const j of nb[i]) s += cp[j]; d[i] = (cp[i] + s / nb[i].size) / 2; } }
   return Array.from({ length: n }, (_, i) => d[id[i]]);
 }
+// Cuádriceps: de la rótula hacia abajo el músculo es tendón. Se tiñe de color tendón (sin brillo de activación) para que no cuelgue como una lengua roja.
+export function quadTendon(mat, geo, patY) {
+  const p = geo.attributes.position; if (!geo.attributes.aTen) geo.setAttribute('aTen', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, i) => smooth(patY + .3, patY + .08, p.getY(i))), 1));
+  const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, NL = String.fromCharCode(10), col = new THREE.Color(PRESETS.tendon.color);
+  mat.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.uniforms.uTen = { value: col }; sh.vertexShader = 'attribute float aTen;' + NL + 'varying float vTen;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vTen = aTen;');
+    sh.fragmentShader = 'uniform vec3 uTen;' + NL + 'varying float vTen;' + NL + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + NL + ' diffuseColor.rgb = mix(diffuseColor.rgb, uTen, vTen); totalEmissiveRadiance *= 1.0 - vTen;'); };
+  mat.customProgramCacheKey = () => (pk ? pk.call(mat) : '') + 'qten'; mat.needsUpdate = true; return mat;
+}
+// Pesos [muslo, pierna, rótula] de un vértice del cuádriceps: arriba como la piel, junto a la rótula se mueve con ella y por debajo se estira hasta la tibia.
+export function quadWeights(y, patY, kw) {
+  if (y >= patY) { const f = smooth(patY + .7, patY + .1, y); return [(1 - f) * kw, (1 - f) * (1 - kw), f]; }
+  const g = smooth(patY - .04, patY - .38, y); return [0, g, 1 - g];
+}
 export function fadeEdges(mat, width = .14) {
   const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, NL = String.fromCharCode(10); mat.userData.keepT = true; mat.transparent = true;
   mat.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.vertexShader = 'attribute float aEdge;' + NL + 'varying float vEdge;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vEdge = aEdge;');

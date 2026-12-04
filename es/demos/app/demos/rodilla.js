@@ -1,5 +1,5 @@
 // Demo: La rodilla como palanca / The knee as a lever — huesos y músculos reales (BodyParts3D)
-import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, skinSleeve, holoMesh, glowMat, gridFloor, loadPack, realMat, arrow, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, skinSleeve, quadTendon, quadWeights, holoMesh, glowMat, gridFloor, loadPack, realMat, arrow, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const C = { bone: '#f5e9cc', mus: '#ff6b6b', ten: '#f2e6cf', bw: '#fbbf24', quad: '#2dd4bf', pf: '#ff4d6d' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -9,7 +9,7 @@ const LS = .42, D = .045; // m: longitud de pierna (rodilla-tobillo) y brazo del
 const forces = (th) => { const r = th * Math.PI / 180; const fq = .85 * LS * Math.sin(r / 2) / D; return { fq, pf: 2 * fq * Math.sin(r / 2) }; };
 
 const chapters = [
-  { title: { es: 'Huesos y palanca', en: 'Bones and a lever' }, cam: { pos: [4.2, .6, 5.6], target: [0, -.3, 0] }, labels: [0, 1, 2, 3, 4], xray: false,
+  { title: { es: 'Huesos y palanca', en: 'Bones and a lever' }, cam: { pos: [4.7, 1.1, 6.2], target: [0, .3, 0] }, labels: [0, 1, 2, 3, 4], xray: false,
     lines: [
       { es: 'Esta es una pierna humana real: músculos y huesos reconstruidos de imágenes médicas.', en: 'This is a real human leg: muscles and bones rebuilt from medical images.' },
       { es: 'El cuádriceps tira de la rótula, y la rótula tira de la tibia por el tendón rotuliano.', en: 'The quadriceps pulls on the kneecap, and the kneecap pulls on the tibia through the patellar tendon.' },
@@ -48,7 +48,7 @@ const QUIZ = [
 let angSlider;
 createDemo({
   title: { es: 'La rodilla como palanca', en: 'The knee as a lever' }, accent: '#2dd4bf', bg: '#05080a', bgTop: '#1a2629', fog: .03, floorY: -2.25,
-  camera: chapters[0].cam, thumb: { pos: [3.4, .8, 3.4], target: [0, .3, 0], chapter: 0 }, bloom: { strength: .3, radius: .4, threshold: .85 }, credit: BP3D_CREDIT, sources: { es: 'Modelo de palanca simplificado; brazo del tendón rotuliano ≈ 4.5 cm.', en: 'Simplified lever model; patellar tendon moment arm ≈ 4.5 cm.' }, chapters, minDist: 1.5,
+  camera: chapters[0].cam, thumb: { pos: [2.7, .6, 2.7], target: [0, -.05, 0], chapter: 0 }, bloom: { strength: .3, radius: .4, threshold: .85 }, credit: BP3D_CREDIT, sources: { es: 'Modelo de palanca simplificado; brazo del tendón rotuliano ≈ 4.5 cm.', en: 'Simplified lever model; patellar tendon moment arm ≈ 4.5 cm.' }, chapters, minDist: 1.5,
   action(ui, c, ci) {
     c.state.mA = ui.metric({ es: 'flexión', en: 'knee bend' }, '°');
     c.state.mQ = ui.metric({ es: 'cuádriceps', en: 'quadriceps' }, { es: '× peso', en: '× body wt' });
@@ -84,6 +84,9 @@ createDemo({
     // músculos posteriores y mediales (dan volumen real a la pierna)
     const back = [mk(thigh, G.hamstrings, C.mus, 'muscle', .06), mk(thigh, G.medial, C.mus, 'muscle', .06),
       mk(shank, G.calf, C.mus, 'muscle', .06), mk(shank, G.fibLong, C.mus, 'muscle', .06)];
+    // pelvis real (hueso ilíaco) y glúteos: ahí nacen los músculos del muslo, que sin ella quedaban en el aire
+    const PV = await loadPack('pelvis', { center: [-80, -78, 405], scale: 1 / 190 });
+    bones.push(mk(thigh, PV.geo.hip, C.bone, 'bone', .9)); back.push(mk(thigh, PV.geo.gmax, C.mus, 'muscle', .06), mk(thigh, PV.geo.gmed, C.mus, 'muscle', .06));
     // piel real de la pierna (dividida en la rodilla para que cada parte siga a su hueso)
     const SK = await loadPack('legskin', { center: [-80, -78, 405], scale: 1 / 190 });
     weldBorders(SK.geo.thigh, SK.geo.shank, .06); SK.geo.thigh = subdivideSmooth(SK.geo.thigh); SK.geo.shank = subdivideSmooth(SK.geo.shank); // una pasada de subdivisión: caras más pequeñas, sin facetas con luz rasante
@@ -93,12 +96,13 @@ createDemo({
     const skins = ['thigh', 'shank'].map((k) => mk(leg, SK.geo[k], '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }));
     const skinD = ['thigh', 'shank'].map((k) => { const pa = SK.geo[k].attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count);
       for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]); return { pa, b, w }; });
-    const va = new THREE.Vector3(), vb = new THREE.Vector3();
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
     const seam = seamPairs(SK.geo.thigh, SK.geo.shank, .004);
     let lastQ = '';
-    c.state.skinDeform = (qT, qS) => { const qk = `${qT.x.toFixed(5)},${qT.y.toFixed(5)},${qT.z.toFixed(5)},${qS.x.toFixed(5)},${qS.y.toFixed(5)},${qS.z.toFixed(5)}`; if (qk === lastQ) return; lastQ = qk; for (const D of skinD) { const a = D.pa.array, b = D.b; for (let i = 0; i < D.w.length; i++) {
+    c.state.skinDeform = (qT, qS, qP) => { const qk = `${qT.x.toFixed(5)},${qT.y.toFixed(5)},${qT.z.toFixed(5)},${qS.x.toFixed(5)},${qS.y.toFixed(5)},${qS.z.toFixed(5)}`; if (qk === lastQ) return; lastQ = qk; for (const D of skinD) { const a = D.pa.array, b = D.b; for (let i = 0; i < D.w.length; i++) {
       va.set(b[i * 3] - K.x, b[i * 3 + 1] - K.y, b[i * 3 + 2] - K.z); vb.copy(va); va.applyQuaternion(qT); vb.applyQuaternion(qS); const w = D.w[i];
-      a[i * 3] = K.x + va.x * w + vb.x * (1 - w); a[i * 3 + 1] = K.y + va.y * w + vb.y * (1 - w); a[i * 3 + 2] = K.z + va.z * w + vb.z * (1 - w); } D.pa.needsUpdate = true; }
+      let wt = w, ws = 1 - w, wp = 0; if (D.q) { wt = D.q[i * 3]; ws = D.q[i * 3 + 1]; wp = D.q[i * 3 + 2]; va.set(b[i * 3] - K.x, b[i * 3 + 1] - K.y, b[i * 3 + 2] - K.z); vc.copy(va).applyQuaternion(qP); va.applyQuaternion(qT); }
+      a[i * 3] = K.x + va.x * wt + vb.x * ws + (wp ? vc.x * wp : 0); a[i * 3 + 1] = K.y + va.y * wt + vb.y * ws + (wp ? vc.y * wp : 0); a[i * 3 + 2] = K.z + va.z * wt + vb.z * ws + (wp ? vc.z * wp : 0); } D.pa.needsUpdate = true; }
       SK.geo.thigh.computeVertexNormals(); SK.geo.shank.computeVertexNormals(); shortsG?.computeVertexNormals(); for (const D of skinD) D.geo?.computeVertexNormals(); fixSeam(seam); };
     // short deportivo y corte limpio arriba: la piel del modelo termina irregular en la pelvis
     let shortsG = null;
@@ -138,7 +142,9 @@ createDemo({
       const pa = kg.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]); skinD.push({ pa, b, w, geo: kg }); }
     const allMuscles = () => [...muscles, ...back, tibA];
     // los músculos que cruzan la rodilla se doblan con la misma mezcla que la piel: rígidos, sus puntas salían por delante al flexionar
-    for (const m of allMuscles()) { leg.add(m); const geo = m.userData.real.geometry, pa = geo.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]); skinD.push({ pa, b, w, geo }); }
+    for (const m of allMuscles()) { leg.add(m); const geo = m.userData.real.geometry, pa = geo.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]);
+      const D = { pa, b, w, geo }; skinD.push(D);
+      if (muscles.includes(m)) { const patY = G.patella.boundingSphere.center.y; D.q = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) D.q.set(quadWeights(b[i * 3 + 1], patY, w[i]), i * 3); quadTendon(m.userData.real.material, geo, patY); } }
     c.state.applyLayer = () => { const L = S.layer, xr = xray.k > .05; skins.forEach((m) => (m.visible = L === 'skin')); allMuscles().forEach((m) => (m.visible = L === 'muscle' || (L === 'skin' && xr))); bones.forEach((m) => (m.visible = L !== 'skin' || xr)); };
     c.state.applyLayer();
     const patGroup = new THREE.Group(), pivotP = new THREE.Group(); pivotP.position.copy(K); leg.add(pivotP); pivotP.add(patGroup); patGroup.position.copy(K).negate();
@@ -185,7 +191,7 @@ createDemo({
       if (angSlider && c.chapter() === 2) S.target = +angSlider.input.value;
       S.theta = lerp(S.theta, S.target, 1 - Math.exp(-rdt * (S.holding ? 2.2 : 3)));
       const th = S.theta * Math.PI / 180;
-      pivotT.quaternion.setFromAxisAngle(ax, -th / 2); pivotS.quaternion.setFromAxisAngle(ax, th / 2); c.state.skinDeform?.(pivotT.quaternion, pivotS.quaternion); if (S.layer === 'skin') c.state.applyLayer(); pivotP.quaternion.setFromAxisAngle(ax, -th * .1);
+      pivotT.quaternion.setFromAxisAngle(ax, -th / 2); pivotS.quaternion.setFromAxisAngle(ax, th / 2); pivotP.quaternion.setFromAxisAngle(ax, -th * .1); c.state.skinDeform?.(pivotT.quaternion, pivotS.quaternion, pivotP.quaternion); if (S.layer === 'skin') c.state.applyLayer(); pivotP.quaternion.setFromAxisAngle(ax, -th * .1);
             leg.updateMatrixWorld(true);
       if (S.layer === 'skin') topPlane.set(V(0, -1, 0), c.state.topY).applyMatrix4(thigh.matrixWorld); else topPlane.set(V(0, -1, 0), 999);
       const W = (obj, p) => leg.worldToLocal(obj.localToWorld(p.clone()));

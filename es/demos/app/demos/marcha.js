@@ -1,5 +1,5 @@
 // Demo: Marcha paso a paso / Gait, step by step — pierna real (BodyParts3D) con cinemática normativa de la marcha
-import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, skinSleeve, holoMesh, gridFloor, loadPack, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, seamPairs, fixSeam, weldBorders, subdivideSmooth, addBandCut, addBackfaceTint, skinSleeve, quadTendon, quadWeights, holoMesh, gridFloor, loadPack, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = { bone: '#f5e9cc', mus: '#ff6b6b', hip: '#fbbf24', knee: '#2dd4bf', ankle: '#a78bfa' };
@@ -168,7 +168,9 @@ createDemo({
       // los músculos de la pierna se doblan con los mismos pesos que la piel (rígidos, sus puntas salían por la rodilla); cada pierna con su copia
       for (const m of [...M.quads, ...M.hams, ...M.medial, ...M.calf, ...M.tibA, ...M.fib]) { const geo = m.userData.real.geometry.clone(); m.traverse((o) => { if (o.geometry === m.userData.real.geometry && o !== m.userData.real) o.geometry = geo; }); m.userData.real.geometry = geo; leg.add(m);
         const pa = geo.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { const y = b[i * 3 + 1], wt = kw(y, b[i * 3 + 2]), wf = (1 - smooth(A.y - .02, A.y + .1, y)) * (1 - wt); w[i * 3] = wt; w[i * 3 + 2] = wf; w[i * 3 + 1] = Math.max(0, 1 - wt - wf); } skinD.push({ pa, b, w, n, geo }); }
+        for (let i = 0; i < n; i++) { const y = b[i * 3 + 1], wt = kw(y, b[i * 3 + 2]), wf = (1 - smooth(A.y - .02, A.y + .1, y)) * (1 - wt); w[i * 3] = wt; w[i * 3 + 2] = wf; w[i * 3 + 1] = Math.max(0, 1 - wt - wf); }
+        if (M.quads.includes(m)) { const patY = G.patella.boundingSphere.center.y; for (let i = 0; i < n; i++) { const [qt, qs, qp] = quadWeights(b[i * 3 + 1], patY, kw(b[i * 3 + 1], b[i * 3 + 2])); w[i * 3] = qt + qp; w[i * 3 + 1] = qs; w[i * 3 + 2] = 0; } quadTendon(m.userData.real.material, geo, patY); } // la rótula va con el fémur
+        skinD.push({ pa, b, w, n, geo }); }
       const seam = seamPairs(geos[0], geos[1], .004);
       const mT = new THREE.Matrix4(), mS = new THREE.Matrix4(), mF = new THREE.Matrix4(), v1 = V(0, 0, 0), v2 = V(0, 0, 0), v3 = V(0, 0, 0);
       let frameN = 0;
