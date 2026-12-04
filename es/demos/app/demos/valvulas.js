@@ -87,8 +87,18 @@ createDemo({
     const valves = {};
     for (const [k, col] of [['tricuspid', '#d8c3a8'], ['mitral', '#d8c3a8'], ['pulmonary', '#d8c6b4']]) {
       const geo = VP.geo[k], ctr = geo.boundingSphere.center.clone(); geo.translate(-ctr.x, -ctr.y, -ctr.z);
-      const grp = new THREE.Group(); grp.position.copy(ctr); heart.add(grp); const mesh = new THREE.Mesh(geo, valveMat(col)); grp.add(mesh); valves[k] = { grp, mesh, ctr };
+      const grp = new THREE.Group(); grp.position.copy(ctr); heart.add(grp); const mesh = new THREE.Mesh(geo, valveMat(col)); grp.add(mesh); if (k === 'pulmonary') { mesh.material.clippingPlanes = [new THREE.Plane(V(0, 0, -1), cut.constant + .02)]; mesh.material.clipShadows = true; } /* queda a ras del corte, no flotando por delante */ valves[k] = { grp, mesh, ctr };
     }
+    let pulmRoot = null;
+    // pared de la raíz pulmonar: la envuelve por detrás del corte y la une con el tronco y el ventrículo (antes la válvula quedaba en el aire)
+    { const v = valves.pulmonary, pa = H.geo.pulmArtery.attributes.position, up = V(0, 0, 0), t = V(0, 0, 0); let n = 0;
+      for (let i = 0; i < pa.count; i++) { t.fromBufferAttribute(pa, i); const d = t.distanceTo(v.ctr); if (d < .75 && t.y > v.ctr.y + .15) { up.add(t); n++; } }
+      const axis = n ? up.divideScalar(n).sub(v.ctr).normalize() : V(0, 1, 0), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), axis);
+      const vp = v.mesh.geometry.attributes.position, rs = []; for (let i = 0; i < vp.count; i++) { t.fromBufferAttribute(vp, i); rs.push(t.addScaledVector(axis, -t.dot(axis)).length()); } rs.sort((x, y) => x - y); const R = rs[Math.floor(rs.length * .97)] * 1.03;
+      const geo = new THREE.LatheGeometry([[.8, -.27], [.93, -.21], [1.03, -.1], [1.06, .02], [1.01, .14], [.93, .27], [.9, .38]].map(([k, y]) => new THREE.Vector2(k * R, y)), 48);
+      for (const [side, col, ro] of [[THREE.FrontSide, '#b0827f', .6], [THREE.BackSide, '#8a5654', .82]]) { const m = new THREE.Mesh(geo, realMat('vein', { color: col, roughness: ro, side, clippingPlanes: [cut], clipShadows: true })); m.position.copy(v.ctr); m.quaternion.copy(q); m.castShadow = m.receiveShadow = true; heart.add(m); }
+      // la raíz aórtica, vecina por detrás, no debe asomar dentro de la raíz pulmonar
+      pulmRoot = { c: v.ctr, a: axis, r: R * .98 }; }
     const nearest = (geo, ref) => { const pa = geo.attributes.position, t = V(0, 0, 0), b = V(0, 0, 0); let d = 1e9; for (let i = 0; i < pa.count; i++) { t.fromBufferAttribute(pa, i); const e = t.distanceToSquared(ref); if (e < d) { d = e; b.copy(t); } } return b; };
     const aoRoot = nearest(H.geo.aorta, valves.mitral.ctr.clone().lerp(valves.pulmonary.ctr, .5)); const aoUp = nearest(H.geo.aorta, aoRoot.clone().add(V(0, .6, 0))).sub(aoRoot).normalize();
     const aoG = new THREE.Group(); aoG.position.copy(aoRoot); aoG.quaternion.setFromUnitVectors(V(0, 1, 0), aoUp); heart.add(aoG);
@@ -114,6 +124,11 @@ createDemo({
     { const top = aoRoot.clone().addScaledVector(aoUp, 1.9).add(V(-.25, 0, 1.25)); /* desde delante: se ve dentro de la raíz aórtica abierta */ chapters[1].cam.pos = top.toArray(); chapters[1].cam.target = aoRoot.clone().addScaledVector(aoUp, -.35).toArray(); }
     // pared del seno aórtico (anillo translúcido) para dar contexto
     const sinus = new THREE.Mesh(new THREE.CylinderGeometry(AR * 1.05, AR * 1.08, AD * 1.4, 36, 1, true), realMat('artery', { color: '#c4978c', side: THREE.DoubleSide, clippingPlanes: [cut] })); sinus.position.y = -AD * .35; aoG.add(sinus);
+    { const U = { uC: { value: pulmRoot.c }, uA: { value: pulmRoot.a }, uR: { value: pulmRoot.r } }, carve = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+        sh.vertexShader = 'varying vec3 vRoot;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vRoot = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = 'uniform vec3 uC, uA; uniform float uR; varying vec3 vRoot;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n { vec3 d = vRoot - uC; float h = dot(d, uA); if (h > -.27 && h < .22 && length(d - h * uA) < uR) discard; }'); };
+        m.customProgramCacheKey = () => 'carve-root'; m.needsUpdate = true; };
+      heart.traverse((o) => { if (o.isMesh && o.geometry === H.geo.aorta) carve(o.material); }); carve(sinus.material); }
     valves.aortic = { grp: aoG, mesh: { material: aoMat }, ctr: aoRoot };
     // piel del tórax con los focos
     const chest = new THREE.Mesh(CH.geo.skin, new THREE.MeshPhysicalMaterial({ color: '#e6bba3', roughness: .55, sheen: .5, sheenColor: new THREE.Color('#ffe1d2'), transparent: true, opacity: .13, depthWrite: false, side: THREE.FrontSide })); chest.renderOrder = 2; { const pre = new THREE.Mesh(CH.geo.skin, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.FrontSide })); pre.renderOrder = 1; chest.add(pre); } /* pasada de profundidad: solo se pinta la superficie más cercana, sin capas apiladas */ scene.add(chest); // piel tenue: deja ver el corazón debajo de los focos

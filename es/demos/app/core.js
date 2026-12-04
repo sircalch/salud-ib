@@ -461,21 +461,20 @@ export function cutStumps(geo, { center = [0, .3, 0], from = .8, len = 0, planes
   if (len) { names.push('geod'); size.push(1); data.push(alongVessel(geo, C, from)); } // cortar a lo largo del vaso deja bocas redondas (una esfera dejaría canales abiertos en las ramas que la rozan)
   const G = len ? data[data.length - 1] : null;
   const surfaces = [...(len ? [(i) => len - G[i]] : []), ...planes.map((pl) => (i) => pl.normal.x * P[i * 3] + pl.normal.y * P[i * 3 + 1] + pl.normal.z * P[i * 3 + 2] + pl.constant)];
-  for (const sd of surfaces) {
+  const clip = (sd) => {
     const out = [], made = new Map();
     const cross = (a, b) => { if (a > b) [a, b] = [b, a]; const key = a + '_' + b; let v = made.get(key); if (v !== undefined) return v; v = nv++; made.set(key, v); const da = sd(a), t = da / (da - sd(b)); names.forEach((_, j) => { for (let c = 0; c < size[j]; c++) data[j].push(data[j][a * size[j] + c] * (1 - t) + data[j][b * size[j] + c] * t); }); return v; };
     for (let f = 0; f < idx.length; f += 3) { const tri = [idx[f], idx[f + 1], idx[f + 2]], q = []; for (let e = 0; e < 3; e++) { const a = tri[e], b = tri[(e + 1) % 3], ia = sd(a) >= 0, ib = sd(b) >= 0; if (ia) q.push(a); if (ia !== ib) q.push(cross(a, b)); } for (let k = 2; k < q.length; k++) out.push(q[0], q[k - 1], q[k]); }
     idx = out;
-  }
+  };
+  surfaces.forEach(clip);
   const mk = () => { const g = new THREE.BufferGeometry(); names.forEach((k, j) => { if (k !== 'geod') g.setAttribute(k, new THREE.Float32BufferAttribute(data[j], size[j])); }); g.setIndex(idx); return g; };
   if (prune) idx = Array.from(pruneFloating(mk(), { center, r1: 1e9, core }).index.array);
+  const openLoops = () => {
   // bocas abiertas: aristas de un solo triángulo, encadenadas con su sentido
   const id = new Int32Array(nv), m = new Map(); for (let i = 0; i < nv; i++) { const k = Math.round(P[i * 3] * 2e3) + ',' + Math.round(P[i * 3 + 1] * 2e3) + ',' + Math.round(P[i * 3 + 2] * 2e3); if (!m.has(k)) m.set(k, i); id[i] = m.get(k); }
   const half = new Map(); for (let f = 0; f < idx.length; f += 3) for (let k = 0; k < 3; k++) { const a = id[idx[f + k]], b = id[idx[f + (k + 1) % 3]]; if (a !== b) half.set(a + '_' + b, [a, b]); }
   const next = new Map(); for (const [, [a, b]] of half) if (!half.has(b + '_' + a)) { const l = next.get(a); if (l) l.push(b); else next.set(a, [b]); }
-  const col = new Array(nv * 3).fill(1), twins = new Map(); for (let i = 0; i < nv; i++) { const l = twins.get(id[i]); if (l) l.push(i); else twins.set(id[i], [i]); }
-  const vert = (p, n, shade, uv) => { names.forEach((k, j) => { const v = k === 'position' ? p.toArray() : k === 'normal' ? n.toArray() : k === 'geod' ? [0] : uv; data[j].push(...v); }); col.push(shade, shade, shade); return nv++; };
-  const nb = new Map(); for (const [, [a, b]] of half) for (const [u, v] of [[a, b], [b, a]]) { const l = nb.get(u); if (l) l.push(v); else nb.set(u, [v]); }
   const loops = [];
   const into = new Map(); for (const l of next.values()) for (const b of l) into.set(b, (into.get(b) || 0) + 1);
   const gap = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
@@ -484,6 +483,33 @@ export function cutStumps(geo, { center = [0, .3, 0], from = .8, len = 0, planes
       while (v !== undefined) { const k = path.indexOf(v); if (k >= 0) loops.push(path.splice(k)); path.push(v); if (path.length === 1 && !next.get(v)?.length) break; v = next.get(v)?.pop(); }
       if (path.length > 5 && gap(path[0], path[path.length - 1]) < .16) loops.push(path); } // contorno con un hueco pequeño: se cierra
   }
+  return { id, half, loops };
+  };
+  // segunda pasada: cada boca cortada a lo largo se vuelve a cortar con un plano propio, un poco hacia dentro, para que el borde sea plano y sin picos
+  if (len) {
+    const { id, half, loops } = openLoops(), nbr = new Map(); for (const [, [a, b]] of half) for (const [u, v] of [[a, b], [b, a]]) { const l = nbr.get(u); if (l) l.push(v); else nbr.set(u, [v]); }
+    const flat = [];
+    for (const loop of loops) {
+      if (loop.length < 8 || loop.filter((i) => Math.abs(len - G[i]) < .004).length < loop.length * .5) continue;
+      const pts = loop.map((i) => new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])), mid = pts.reduce((a, q) => a.add(q), new THREE.Vector3()).divideScalar(pts.length), rad = pts.reduce((a, q) => a + q.distanceTo(mid), 0) / pts.length;
+      if (rad < .12) continue;
+      const N = new THREE.Vector3(); pts.forEach((a, k) => N.add(a.clone().sub(mid).cross(pts[(k + 1) % pts.length].clone().sub(mid)))); N.normalize().negate();
+      const R = 1.7 * rad + .08, near = new Set(loop.map((i) => id[i])), q = new THREE.Vector3(); let front = [...near];
+      while (front.length) { const nf = []; for (const a of front) for (const b of nbr.get(a) || []) if (!near.has(b) && G[b] > len - rad - .12 && q.set(P[b * 3], P[b * 3 + 1], P[b * 3 + 2]).distanceTo(mid) < R) { near.add(b); nf.push(b); } front = nf; }
+      const keys = new Set([...near].map((i) => [0, 1, 2].map((c) => Math.round(P[i * 3 + c] * 2e3)).join()));
+      flat.push({ keys, mid, N, back: Math.min(.09, .3 * rad) });
+    }
+    for (const { keys, mid, N, back } of flat) {
+      const mine = new Map(), isMine = (i) => { let v = mine.get(i); if (v === undefined) { v = keys.has([0, 1, 2].map((c) => Math.round(P[i * 3 + c] * 2e3)).join()); mine.set(i, v); } return v; };
+      const sd = (i) => (isMine(i) ? -((P[i * 3] - mid.x) * N.x + (P[i * 3 + 1] - mid.y) * N.y + (P[i * 3 + 2] - mid.z) * N.z) - back : 1);
+      clip(sd); surfaces.push((i) => { const dx = P[i * 3] - mid.x, dy = P[i * 3 + 1] - mid.y, dz = P[i * 3 + 2] - mid.z; return Math.hypot(dx, dy, dz) < .8 ? dx * N.x + dy * N.y + dz * N.z + back : 1; });
+    }
+    if (prune) idx = Array.from(pruneFloating(mk(), { center, r1: 1e9, core }).index.array);
+  }
+  const { id, half, loops } = openLoops();
+  const col = new Array(nv * 3).fill(1), twins = new Map(); for (let i = 0; i < nv; i++) { const l = twins.get(id[i]); if (l) l.push(i); else twins.set(id[i], [i]); }
+  const vert = (p, n, shade, uv) => { names.forEach((k, j) => { const v = k === 'position' ? p.toArray() : k === 'normal' ? n.toArray() : k === 'geod' ? [0] : uv; data[j].push(...v); }); col.push(shade, shade, shade); return nv++; };
+  const nb = new Map(); for (const [, [a, b]] of half) for (const [u, v] of [[a, b], [b, a]]) { const l = nb.get(u); if (l) l.push(v); else nb.set(u, [v]); }
   for (const loop of loops) {
       const start = loop[0]; if (loop.length < 3) continue;
       const pts = loop.map((i) => new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])), mid = pts.reduce((a, q) => a.add(q), new THREE.Vector3()).divideScalar(pts.length);
@@ -492,7 +518,7 @@ export function cutStumps(geo, { center = [0, .3, 0], from = .8, len = 0, planes
       if (!onCut && !(mid.distanceTo(C) > 1 && (rad < .22 || (len && mid.distanceTo(C) > 1.1)))) continue; // las uniones con el corazón quedan como están
       const N = new THREE.Vector3(); pts.forEach((a, k) => { const b = pts[(k + 1) % pts.length]; N.add(a.clone().sub(mid).cross(b.clone().sub(mid))); }); N.normalize().negate(); // hacia fuera de la boca
       // boca limpia: el contorno se alisa y se aplana (sin dientes), moviendo con él la pared que lo toca
-      if (loop.length > 5) { for (let it = 0, N2 = Math.min(30, loop.length / 2); it < N2; it++) { const cp = pts.map((q) => q.clone()); pts.forEach((q, k) => q.copy(cp[k]).multiplyScalar(2).add(cp[(k + 1) % cp.length]).add(cp[(k + cp.length - 1) % cp.length]).multiplyScalar(.25)); }
+      if (loop.length > 5) { for (let it = 0, N2 = Math.min(14, loop.length / 3); it < N2; it++) { const cp = pts.map((q) => q.clone()); pts.forEach((q, k) => q.copy(cp[k]).multiplyScalar(2).add(cp[(k + 1) % cp.length]).add(cp[(k + cp.length - 1) % cp.length]).multiplyScalar(.25)); }
         pts.forEach((q) => { const h = q.clone().sub(mid).dot(N); if (Math.abs(h) < 1.2 * rad) q.addScaledVector(N, -h); });
         loop.forEach((i, k) => { for (const j of twins.get(i)) { P[j * 3] = pts[k].x; P[j * 3 + 1] = pts[k].y; P[j * 3 + 2] = pts[k].z; } });
         // la pared vecina que quedó asomando más allá del borde alisado se recoge hasta el plano de la boca
