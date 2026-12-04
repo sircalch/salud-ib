@@ -446,6 +446,87 @@ export function pruneFloating(geo, { center = [0, .3, 0], r1 = 2, core = 1, plan
   const keep = []; for (const f of vis) { const r = root(f); if (near.has(r) && size.get(r) >= minFaces) keep.push(ix[f], ix[f + 1], ix[f + 2]); }
   geo.setIndex(keep); return geo;
 }
+// Vasos como en una pieza de anatomía: se recortan limpios (a una longitud `len` medida a lo largo del vaso desde su tronco, y/o planos), se quitan las islas sueltas y cada
+// boca abierta se remata con el borde de la pared y una luz oscura, en vez de disolverse (que dejaba ver el interior como una solapa).
+// Devuelve una geometría nueva con colores por vértice (usar material.vertexColors = true).
+// Prolonga hacia abajo la raíz del tronco pulmonar para que entre en la pared y no quede una rendija sobre la válvula.
+export function sinkPulmRoot(geo, drop = .2) {
+  const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (x > -.4 && x < 1.1 && z > -.2 && z < 1 && y > .35 && y < 1.2) p.setY(i, y - drop * smooth(1.2, .85, y)); }
+  p.needsUpdate = true; geo.computeBoundingBox(); geo.computeBoundingSphere(); return geo;
+}
+export function cutStumps(geo, { center = [0, .3, 0], from = .8, len = 0, planes = [], prune = false, core = 1, openRim = .2 } = {}) {
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const names = ['position', 'normal', 'uv'].filter((k) => geo.attributes[k]), size = names.map((k) => geo.attributes[k].itemSize), data = names.map((k) => Array.from(geo.attributes[k].array));
+  const P = data[0], C = new THREE.Vector3(...center); let nv = geo.attributes.position.count, idx = Array.from(geo.index.array);
+  if (len) { names.push('geod'); size.push(1); data.push(alongVessel(geo, C, from)); } // cortar a lo largo del vaso deja bocas redondas (una esfera dejaría canales abiertos en las ramas que la rozan)
+  const G = len ? data[data.length - 1] : null;
+  const surfaces = [...(len ? [(i) => len - G[i]] : []), ...planes.map((pl) => (i) => pl.normal.x * P[i * 3] + pl.normal.y * P[i * 3 + 1] + pl.normal.z * P[i * 3 + 2] + pl.constant)];
+  for (const sd of surfaces) {
+    const out = [], made = new Map();
+    const cross = (a, b) => { if (a > b) [a, b] = [b, a]; const key = a + '_' + b; let v = made.get(key); if (v !== undefined) return v; v = nv++; made.set(key, v); const da = sd(a), t = da / (da - sd(b)); names.forEach((_, j) => { for (let c = 0; c < size[j]; c++) data[j].push(data[j][a * size[j] + c] * (1 - t) + data[j][b * size[j] + c] * t); }); return v; };
+    for (let f = 0; f < idx.length; f += 3) { const tri = [idx[f], idx[f + 1], idx[f + 2]], q = []; for (let e = 0; e < 3; e++) { const a = tri[e], b = tri[(e + 1) % 3], ia = sd(a) >= 0, ib = sd(b) >= 0; if (ia) q.push(a); if (ia !== ib) q.push(cross(a, b)); } for (let k = 2; k < q.length; k++) out.push(q[0], q[k - 1], q[k]); }
+    idx = out;
+  }
+  const mk = () => { const g = new THREE.BufferGeometry(); names.forEach((k, j) => { if (k !== 'geod') g.setAttribute(k, new THREE.Float32BufferAttribute(data[j], size[j])); }); g.setIndex(idx); return g; };
+  if (prune) idx = Array.from(pruneFloating(mk(), { center, r1: 1e9, core }).index.array);
+  // bocas abiertas: aristas de un solo triángulo, encadenadas con su sentido
+  const id = new Int32Array(nv), m = new Map(); for (let i = 0; i < nv; i++) { const k = Math.round(P[i * 3] * 2e3) + ',' + Math.round(P[i * 3 + 1] * 2e3) + ',' + Math.round(P[i * 3 + 2] * 2e3); if (!m.has(k)) m.set(k, i); id[i] = m.get(k); }
+  const half = new Map(); for (let f = 0; f < idx.length; f += 3) for (let k = 0; k < 3; k++) { const a = id[idx[f + k]], b = id[idx[f + (k + 1) % 3]]; if (a !== b) half.set(a + '_' + b, [a, b]); }
+  const next = new Map(); for (const [, [a, b]] of half) if (!half.has(b + '_' + a)) { const l = next.get(a); if (l) l.push(b); else next.set(a, [b]); }
+  const col = new Array(nv * 3).fill(1), twins = new Map(); for (let i = 0; i < nv; i++) { const l = twins.get(id[i]); if (l) l.push(i); else twins.set(id[i], [i]); }
+  const vert = (p, n, shade, uv) => { names.forEach((k, j) => { const v = k === 'position' ? p.toArray() : k === 'normal' ? n.toArray() : k === 'geod' ? [0] : uv; data[j].push(...v); }); col.push(shade, shade, shade); return nv++; };
+  const nb = new Map(); for (const [, [a, b]] of half) for (const [u, v] of [[a, b], [b, a]]) { const l = nb.get(u); if (l) l.push(v); else nb.set(u, [v]); }
+  const loops = [];
+  const into = new Map(); for (const l of next.values()) for (const b of l) into.set(b, (into.get(b) || 0) + 1);
+  const gap = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+  for (const first of [...next.keys()].sort((a, b) => (next.get(b).length - (into.get(b) || 0)) - (next.get(a).length - (into.get(a) || 0)))) { // primero los extremos de contornos casi cerrados // un ciclo se separa en cuanto el recorrido vuelve a un vértice ya visitado (bocas que se tocan en un punto)
+    while (next.get(first)?.length) { const path = [first]; let v = next.get(first).pop();
+      while (v !== undefined) { const k = path.indexOf(v); if (k >= 0) loops.push(path.splice(k)); path.push(v); if (path.length === 1 && !next.get(v)?.length) break; v = next.get(v)?.pop(); }
+      if (path.length > 5 && gap(path[0], path[path.length - 1]) < .16) loops.push(path); } // contorno con un hueco pequeño: se cierra
+  }
+  for (const loop of loops) {
+      const start = loop[0]; if (loop.length < 3) continue;
+      const pts = loop.map((i) => new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])), mid = pts.reduce((a, q) => a.add(q), new THREE.Vector3()).divideScalar(pts.length);
+      const rad = pts.reduce((a, q) => a + q.distanceTo(mid), 0) / pts.length;
+      const onCut = loop.filter((i) => surfaces.some((sd) => Math.abs(sd(i)) < .004)).length > loop.length * .5;
+      if (!onCut && !(mid.distanceTo(C) > 1 && (rad < .22 || (len && mid.distanceTo(C) > 1.1)))) continue; // las uniones con el corazón quedan como están
+      const N = new THREE.Vector3(); pts.forEach((a, k) => { const b = pts[(k + 1) % pts.length]; N.add(a.clone().sub(mid).cross(b.clone().sub(mid))); }); N.normalize().negate(); // hacia fuera de la boca
+      // boca limpia: el contorno se alisa y se aplana (sin dientes), moviendo con él la pared que lo toca
+      if (loop.length > 5) { for (let it = 0, N2 = Math.min(30, loop.length / 2); it < N2; it++) { const cp = pts.map((q) => q.clone()); pts.forEach((q, k) => q.copy(cp[k]).multiplyScalar(2).add(cp[(k + 1) % cp.length]).add(cp[(k + cp.length - 1) % cp.length]).multiplyScalar(.25)); }
+        pts.forEach((q) => { const h = q.clone().sub(mid).dot(N); if (Math.abs(h) < 1.2 * rad) q.addScaledVector(N, -h); });
+        loop.forEach((i, k) => { for (const j of twins.get(i)) { P[j * 3] = pts[k].x; P[j * 3 + 1] = pts[k].y; P[j * 3 + 2] = pts[k].z; } });
+        // la pared vecina que quedó asomando más allá del borde alisado se recoge hasta el plano de la boca
+        const seen = new Set(loop.map((i) => id[i])); let front = [...seen];
+        for (let r = 0; r < 4; r++) { const nf = []; for (const a of front) for (const b of nb.get(a) || []) if (!seen.has(b)) { seen.add(b); nf.push(b);
+          const q = new THREE.Vector3(P[b * 3], P[b * 3 + 1], P[b * 3 + 2]), h = q.clone().sub(mid).dot(N); if (h > 0 && h < rad && q.distanceTo(mid) < 2 * rad) { q.addScaledVector(N, -h - .004); for (const j of twins.get(b)) { P[j * 3] = q.x; P[j * 3 + 1] = q.y; P[j * 3 + 2] = q.z; } } }
+          front = nf; } }
+      const uv = names.includes('uv') ? [data[names.indexOf('uv')][start * 2], data[names.indexOf('uv')][start * 2 + 1]] : null;
+      const ring = (k, depth, shade) => pts.map((q) => vert(q.clone().lerp(mid, k).addScaledVector(N, -depth * rad), N, shade, uv));
+      const band = (a, b) => { for (let k = 0; k < pts.length; k++) { const j = (k + 1) % pts.length; idx.push(a[j], a[k], b[k], a[j], b[k], b[j]); } };
+      const fan = (a, depth, shade) => { const c0 = vert(mid.clone().addScaledVector(N, -depth * rad), N, shade, uv); for (let k = 0; k < pts.length; k++) idx.push(a[(k + 1) % pts.length], a[k], c0); };
+      const edge = ring(0, 0, 1.12);
+      if (rad < .035) { fan(edge, -.3, .8); continue; } // ramita: punta cerrada
+      const big = rad > openRim && planes.some((pl) => Math.abs(pl.normal.x * mid.x + pl.normal.y * mid.y + pl.normal.z * mid.z + pl.constant) < .02);
+      const lip = ring(big ? .09 : .24, -.04, 1.12); band(edge, lip);
+      if (big) continue; // la boca grande del corte queda abierta: por ahí se ve la válvula
+      const wallIn = ring(.24, -.04, .42), deep = ring(.42, .55, .24); band(wallIn, deep); fan(deep, .75, .14);
+  }
+  for (let i = col.length / 3; i < nv; i++) col.push(1, 1, 1);
+  const g = mk(); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
+// Distancia de cada vértice a lo largo de la superficie desde los que están a menos de `from` del centro (Dijkstra, algo alisada).
+function alongVessel(geo, C, from) {
+  const p = geo.attributes.position, ix = geo.index.array, n = p.count, id = new Int32Array(n), m = new Map();
+  for (let i = 0; i < n; i++) { const k = Math.round(p.getX(i) * 2e3) + ',' + Math.round(p.getY(i) * 2e3) + ',' + Math.round(p.getZ(i) * 2e3); if (!m.has(k)) m.set(k, i); id[i] = m.get(k); }
+  const nb = Array.from({ length: n }, () => new Set()); for (let f = 0; f < ix.length; f += 3) for (let k = 0; k < 3; k++) { const a = id[ix[f + k]], b = id[ix[f + (k + 1) % 3]]; if (a !== b) { nb[a].add(b); nb[b].add(a); } }
+  const d = new Float64Array(n).fill(1e3), heap = [], v = new THREE.Vector3(), w = new THREE.Vector3(), src = new Uint8Array(n);
+  const push = (q, i) => { heap.push([q, i]); let k = heap.length - 1; while (k) { const u = (k - 1) >> 1; if (heap[u][0] <= heap[k][0]) break; [heap[u], heap[k]] = [heap[k], heap[u]]; k = u; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { let s = k; const l = 2 * k + 1, r = l + 1; if (l < heap.length && heap[l][0] < heap[s][0]) s = l; if (r < heap.length && heap[r][0] < heap[s][0]) s = r; if (s === k) break; [heap[s], heap[k]] = [heap[k], heap[s]]; k = s; } } return top; };
+  for (let i = 0; i < n; i++) if (id[i] === i && nb[i].size && v.fromBufferAttribute(p, i).distanceTo(C) < from) { d[i] = 0; src[i] = 1; push(0, i); }
+  while (heap.length) { const [q, i] = pop(); if (q > d[i]) continue; v.fromBufferAttribute(p, i); for (const j of nb[i]) { const e = q + v.distanceTo(w.fromBufferAttribute(p, j)); if (e < d[j]) { d[j] = e; push(e, j); } } }
+  for (let it = 0; it < 12; it++) { const cp = d.slice(); for (let i = 0; i < n; i++) if (id[i] === i && !src[i] && nb[i].size) { let s = 0; for (const j of nb[i]) s += cp[j]; d[i] = (cp[i] + s / nb[i].size) / 2; } }
+  return Array.from({ length: n }, (_, i) => d[id[i]]);
+}
 export function fadeEdges(mat, width = .14) {
   const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, NL = String.fromCharCode(10); mat.userData.keepT = true; mat.transparent = true;
   mat.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.vertexShader = 'attribute float aEdge;' + NL + 'varying float vEdge;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vEdge = aEdge;');
