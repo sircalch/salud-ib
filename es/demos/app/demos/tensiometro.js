@@ -102,7 +102,7 @@ function gaugeTexture() {
 
 createDemo({
   title: { es: 'Tomar la presión arterial', en: 'Taking blood pressure' }, accent: '#5b8def', bg: '#07090d', bgTop: '#232a36', bgMid: '#10141b', fog: .028, floorY: -3, exposure: .92, envIntensity: .3,
-  camera: chapters[0].cam, thumb: { pos: [.2, 2.8, 6.4], target: [-.5, .4, 0], chapter: 2 }, minDist: 1.6, maxDist: 14,
+  camera: chapters[0].cam, bloom: { strength: .22, radius: .35, threshold: .9 }, thumb: { pos: [.2, 2.8, 6.4], target: [-.5, .4, 0], chapter: 2 }, minDist: 1.6, maxDist: 14,
   credit: BP3D_CREDIT, sources: { es: 'Técnica según guías AHA/ESH de medición de la presión arterial; ruidos de Korotkoff y oscilometría simulados con fines educativos.', en: 'Technique per AHA/ESH blood pressure measurement guidance; Korotkoff sounds and oscillometry simulated for teaching.' }, chapters,
   action(ui, c, ci) {
     c.state.mP = ui.metric({ es: 'brazalete', en: 'cuff' }, 'mmHg');
@@ -137,7 +137,7 @@ createDemo({
     arm.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(skinReal, true); arm.position.y = -bb.min.y - .02; arm.updateMatrixWorld(true);
     const bodyZ = arm.localToWorld(V(215 * SC, Y(1100), 0)).z;
     const table = new THREE.Mesh(new THREE.BoxGeometry(17, .9, 7.6), new THREE.MeshPhysicalMaterial({ color: '#a7b3bd', roughness: .92, sheen: .3, sheenColor: new THREE.Color('#dde5eb') })); table.position.set(-2.2, -.45, bodyZ + .6); table.receiveShadow = true; scene.add(table);
-    { const fr = new THREE.Mesh(new THREE.BoxGeometry(17.4, .25, 8), realMat('metal', { color: '#8b939c', roughness: .4 })); fr.position.set(-2.2, -1.05, bodyZ + .6); scene.add(fr);
+    { const fr = new THREE.Mesh(new THREE.BoxGeometry(17.4, .25, 8), realMat('metal', { color: '#6f7780', roughness: .68 })); fr.position.set(-2.2, -1.05, bodyZ + .6); scene.add(fr);
       for (const x of [-10.3, 5.9]) for (const z of [-3.6, 3.6]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1.9, 12), realMat('metal', { color: '#9aa2ab' })); lg.position.set(x, -2.1, bodyZ + .6 + z); scene.add(lg); }
       const pillow = new THREE.Mesh(pillowGeo(), pillowMat()); pillow.castShadow = true; pillow.scale.set(1.9, .4, 2.6); pillow.position.copy(arm.localToWorld(V(215 * SC, Y(1590), -(-40 + 85) * SC))).setY(.14); pillow.receiveShadow = true; scene.add(pillow); }
     const pad = new THREE.Object3D();

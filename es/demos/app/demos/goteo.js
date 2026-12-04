@@ -60,7 +60,7 @@ const QUIZ = [
 let openSlider;
 createDemo({
   title: { es: 'Gota a gota', en: 'Drop by drop' }, accent: '#38bdf8', bg: '#05080c', bgTop: '#1c2433', fog: .03, floorY: -4.6, envIntensity: .35,
-  camera: chapters[0].cam, thumb: { pos: [4.6, 1.0, 7.6], target: [1.0, .35, 0], chapter: 0 }, bloom: { strength: .75, radius: .5, threshold: .2 }, credit: BP3D_CREDIT, sources: { es: 'Fórmulas estándar: gotas/min = volumen × factor ÷ minutos; mL/h = volumen ÷ horas.', en: 'Standard formulas: drops/min = volume × factor ÷ minutes; mL/h = volume ÷ hours.' }, chapters,
+  camera: chapters[0].cam, thumb: { pos: [4.6, 1.0, 7.6], target: [1.0, .35, 0], chapter: 0 }, bloom: { strength: .22, radius: .35, threshold: .9 }, credit: BP3D_CREDIT, sources: { es: 'Fórmulas estándar: gotas/min = volumen × factor ÷ minutos; mL/h = volumen ÷ horas.', en: 'Standard formulas: drops/min = volume × factor ÷ minutes; mL/h = volume ÷ hours.' }, chapters,
   action(ui, c, ci) {
     c.state.mG = ui.metric({ es: 'gotas/min', en: 'drops/min' }, 'gtt'); c.state.mM = ui.metric({ es: 'mL por hora', en: 'mL per hour' }, 'mL/h');
     if (ci === 1 || ci === 2) ui.seg([{ value: 20, label: { es: 'Macro 20', en: 'Macro 20' } }, { value: 15, label: '15' }, { value: 10, label: '10' }, { value: 60, label: { es: 'Micro 60', en: 'Micro 60' } }], S.factor, (v) => { S.factor = v; });
@@ -163,11 +163,11 @@ createDemo({
     const ab = { min: { x: bbx.min.x - 3.2 }, max: { x: bbx.max.x + .5 } };
     const board = new THREE.Mesh(new THREE.BoxGeometry(ab.max.x - ab.min.x, .8, 4.2), new THREE.MeshPhysicalMaterial({ color: '#b8c2ca', roughness: .92, sheen: .3, sheenColor: new THREE.Color('#e6ecf0') }));
     board.position.set((ab.min.x + ab.max.x) / 2, bedTop - .4, bodyZ); board.receiveShadow = true; scene.add(board);
-    const frameB = new THREE.Mesh(new THREE.BoxGeometry(ab.max.x - ab.min.x + .2, .18, 4.4), realMat('metal', { color: '#8b939c', roughness: .4 })); frameB.position.copy(board.position).add(V(0, -.5, 0)); scene.add(frameB);
+    const frameB = new THREE.Mesh(new THREE.BoxGeometry(ab.max.x - ab.min.x + .2, .18, 4.4), realMat('metal', { color: '#6f7780', roughness: .68 })); frameB.position.copy(board.position).add(V(0, -.5, 0)); scene.add(frameB);
     for (const x of [ab.min.x + .3, ab.max.x - .3]) for (const z of [-1.9, 1.9]) { const h = frameB.position.y - FLOOR; const leg = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, h, 12), realMat('metal', { color: '#9aa2ab' })); leg.position.set(x, FLOOR + h / 2, bodyZ + z); scene.add(leg); }
     const pillow = new THREE.Mesh(pillowGeo(), pillowMat()); pillow.castShadow = true; pillow.scale.set(1.1, .28, 1.7); pillow.position.copy(pt.localToWorld(Lg(0, -40, 1590))).setY(bedTop + .12); pillow.receiveShadow = true; scene.add(pillow);
     // cobija sobre caderas y piernas (tapa el corte del modelo); los brazos quedan encima
-    { const hipX = pt.localToWorld(Lg(0, 0, 905)).x, x0 = hipX + 1.25, x1 = ab.min.x + .1, zw = 150 * SCg, NX = 60, NZ = 40, pos = [], idx = [], uv = [];
+    { const hipX = pt.localToWorld(Lg(0, 0, 905)).x, x0 = hipX + 1.25, x1 = ab.min.x + .1, zw = 150 * SCg, NX = 80, NZ = 54, pos = [], idx = [], uv = [], lim = [];
       const hHip = pt.localToWorld(Lg(0, -230, 960)).y - bedTop + .06;
       // mapas de altura de la piel: el tronco queda debajo de la cobija y los brazos encima
       const CELL = .09, armLo = new Map(), trunkHi = new Map(), key = (x, z) => Math.round(x / CELL) + ',' + Math.round(z / CELL), wv = V(0, 0, 0);
@@ -177,8 +177,10 @@ createDemo({
         const prof = Math.max(0, 1 - (Math.abs(z) / (zw + .05)) ** 2.2), legs = 1 - .14 * Math.exp(-((z / (zw * .28)) ** 2)) * smooth(.5, .7, u), hump = hHip * (1 - .45 * smooth(.15, .7, u)) * (1 - smooth(.86, 1, u)) * Math.pow(prof, .32) * legs;
         const fold = (.018 * Math.sin(x * 2.3 + Math.sin(z * 3.1) * 1.7) + .01 * Math.sin(x * 5.1 - z * 1.3 + 1.7)) * Math.pow(prof, .5) * (1 - .6 * smooth(.6, 1, Math.abs(z) / (zw + .05)));
         let y = bedTop + .02 + Math.max(hump * 1.06 + .04 * Math.pow(prof, .3) + fold, 0); const kk = key(x, bodyZ + z), th = trunkHi.get(kk), al = armLo.get(kk);
-        if (th !== undefined) y = Math.max(y, th + .035); if (al !== undefined && (th === undefined || al > th + .06)) y = Math.min(y, al - .02);
+        const lo = th !== undefined ? th + .035 : -1e9, hi = al !== undefined && (th === undefined || al > th + .06) ? al - .02 : 1e9; y = Math.min(Math.max(y, lo), hi); lim.push([lo, hi]);
         pos.push(x, y, bodyZ + z); uv.push(u * 4, w * 2); }
+      // la tela cae suave: se alisan los escalones que dejan el tronco y los brazos (sin atravesarlos)
+      for (let it = 0; it < 26; it++) { const cp = pos.filter((_, k) => k % 3 === 1); for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) { const k = i * (NZ + 1) + j; let s = 0, n = 0; for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (a >= 0 && a <= NX && b >= 0 && b <= NZ) { s += cp[a * (NZ + 1) + b]; n++; } let y = (cp[k] + s / n) / 2; if (it < 20) y = Math.min(Math.max(y, lim[k][0]), lim[k][1]); else y = Math.min(y, lim[k][1]); pos[k * 3 + 1] = Math.max(y, bedTop + .02); } }
       for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { const a = i * (NZ + 1) + j, b = a + NZ + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       const blanket = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: '#8497a8', roughness: 1, sheen: .3, sheenRoughness: .8, sheenColor: new THREE.Color('#b9c9d6'), side: THREE.DoubleSide })); blanket.castShadow = blanket.receiveShadow = true; scene.add(blanket);

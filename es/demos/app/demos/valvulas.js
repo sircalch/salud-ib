@@ -116,10 +116,12 @@ createDemo({
     valves.aortic = { grp: aoG, mesh: { material: aoMat }, ctr: aoRoot };
     // piel del tórax con los focos
     const chest = new THREE.Mesh(CH.geo.skin, new THREE.MeshPhysicalMaterial({ color: '#e6bba3', roughness: .55, sheen: .5, sheenColor: new THREE.Color('#ffe1d2'), transparent: true, opacity: .13, depthWrite: false, side: THREE.FrontSide })); chest.renderOrder = 2; { const pre = new THREE.Mesh(CH.geo.skin, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.FrontSide })); pre.renderOrder = 1; chest.add(pre); } /* pasada de profundidad: solo se pinta la superficie más cercana, sin capas apiladas */ scene.add(chest); // piel tenue: deja ver el corazón debajo de los focos
-    const sp = CH.geo.skin.attributes.position, tv = V(0, 0, 0);
-    const surf = (xmm, zmm) => { const tgt = toT(xmm, -120, zmm); let best = null, bd = 1e9; for (let i = 0; i < sp.count; i++) { tv.fromBufferAttribute(sp, i); const d = (tv.x - tgt.x) ** 2 + (tv.y - tgt.y) ** 2 - tv.z * .02; if (d < bd) { bd = d; best = tv.clone(); } } return best; };
+    // punto exacto de la piel de enfrente en (x, z); la inclinación sale de la propia superficie alrededor: el círculo queda apoyado sobre la piel
+    const rc = new THREE.Raycaster(), skinMesh = new THREE.Mesh(CH.geo.skin, new THREE.MeshBasicMaterial());
+    const front = (x, y) => { rc.set(V(x, y, 50), V(0, 0, -1)); return rc.intersectObject(skinMesh, false)[0].point.clone(); };
+    const surf = (xmm, zmm) => { const t = toT(xmm, -120, zmm), r = .11, p = front(t.x, t.y); const n = front(t.x + r, t.y).sub(front(t.x - r, t.y)).cross(front(t.x, t.y + r).sub(front(t.x, t.y - r))).normalize(); return { p, n }; };
     const markers = {};
-    for (const [k, f] of Object.entries(FOCI)) { const p = surf(...f.mm); const ring = new THREE.Mesh(new THREE.TorusGeometry(.11, .02, 10, 32), new THREE.MeshBasicMaterial({ color: '#ffe66d', transparent: true, opacity: .9 })); ring.position.copy(p).add(V(0, 0, .02)); scene.add(ring); markers[k] = ring; f.pos = p; }
+    for (const [k, f] of Object.entries(FOCI)) { const { p, n } = surf(...f.mm); const ring = new THREE.Mesh(new THREE.TorusGeometry(.11, .02, 10, 32), new THREE.MeshBasicMaterial({ color: '#ffe66d', transparent: true, opacity: .9 })); ring.position.copy(p).addScaledVector(n, .028); ring.quaternion.setFromUnitVectors(V(0, 0, 1), n); scene.add(ring); markers[k] = ring; f.pos = p; }
     // etiquetas: válvulas 0-3, focos 4-7
     c.label({ es: 'Tricúspide', en: 'Tricuspid' }, null, valves.tricuspid.grp, '#f2d6b8');
     c.label({ es: 'Mitral', en: 'Mitral' }, null, valves.mitral.grp, '#f2d6b8');

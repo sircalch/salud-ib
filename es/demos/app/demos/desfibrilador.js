@@ -207,14 +207,21 @@ createDemo({
     // cables de los parches
     const cableMat = realMat('rubber', { color: '#22262b', roughness: .45, clearcoat: .3 });
     const cables = [padR, padL].map((pd) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), cableMat); m.castShadow = true; scene.add(m); return m; });
+    for (const pd of [padR, padL]) { const g2 = pd.grp.children[0].geometry, i = 7 * 17 + 15; pd.plugPos = V(0, 0, 0).fromBufferAttribute(g2.attributes.position, i); const nr = V(0, 0, 0).fromBufferAttribute(g2.attributes.normal, i).normalize(); if (nr.dot(pd.P.n) < 0) nr.negate(); // conector del cable sobre el parche
+      const plug = new THREE.Mesh(new THREE.CylinderGeometry(.036, .046, .04, 28), cableMat); plug.position.copy(pd.plugPos).addScaledVector(nr, .016); plug.quaternion.setFromUnitVectors(V(0, 1, 0), nr); plug.castShadow = true; pd.grp.add(plug); pd.plugPos.addScaledVector(nr, .03); }
     const packPos = V(-2.0, .06, 2.1);
+    const neck = V(0, 0, 0).fromBufferAttribute(sp, surfPick(L(0, 0, 1428).y, V(0, 0, 1))); // frente del cuello
     const updCables = () => { const s0 = socket.getWorldPosition(V(0, 0, 0));
-      const ends = [padR, padL].map((pd) => pd.grp.localToWorld(pd.P.p.clone().addScaledVector(pd.t1, pd.H2 * .46)));
+      const ends = [padR, padL].map((pd) => pd.grp.localToWorld(pd.plugPos.clone()));
       // los cables van por el piso hasta junto al paciente, suben y caen sobre cada parche por encima del tórax (sin atravesar el cuerpo)
       const top = Math.max(ends[0].y, ends[1].y) + .17;
       ends.forEach((end, i) => { const s1 = s0.clone().add(V(.15, 0, 0)), floor = s0.clone().lerp(end, .3); floor.y = .06 + i * .04; const rise = s0.clone().lerp(end, .58); rise.y = top * .7; const over = s0.clone().lerp(end, .82); over.y = top + i * .08;
-        const side = i ? [.7, .9, .65] : [.3, .38, .2]; floor.z += side[0]; rise.z += side[1]; over.z += side[2]; // rodean la cabeza por el lado del DEA: no cruzan la cara
-        cables[i].geometry.dispose(); cables[i].geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([s1, floor, rise, over, end.clone().add(V(0, .07, 0)), end], false, 'centripetal'), 80, .024, 8); }); };
+        const side = [.3, .38, .2]; floor.z += side[0]; rise.z += side[1]; over.z += side[2]; // rodean la cabeza por el lado del DEA: no cruzan la cara
+        let way = [s1, floor, rise, over, end.clone().add(V(0, .07, 0)), end];
+        if (i) { // el cable izquierdo cruza por el cuello, por arriba del parche derecho sin taparlo
+          const beside = pt.localToWorld(neck.clone().add(V(-125 * SC, 0, -15 * SC))), crest = pt.localToWorld(neck.clone().add(V(0, 0, 26 * SC)));
+          way = [s1, s0.clone().lerp(beside, .5).setY(.06), beside, crest, end.clone().lerp(crest, .35).add(V(0, .1, 0)), end]; }
+        cables[i].geometry.dispose(); cables[i].geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(way, false, 'centripetal'), 90, .024, 8); }); };
     // ---- trayectoria de la corriente (rayos X) ----
     const cur = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([PR.p.clone().addScaledVector(PR.n, -10 * SC), hc.clone().add(V(-14 * SC, 14 * SC, 7 * SC)), hc.clone(), hc.clone().add(V(28 * SC, -17 * SC, -7 * SC)), PLft.p.clone().addScaledVector(PLft.n, -10 * SC)]), 80, 7 * SC, 12), glowMat('#7fd3ff', 0));
     pt.add(cur); const curMat = cur.material;
