@@ -963,7 +963,7 @@ export function createDemo(cfg) {
     else go(m ? +m[1] - 1 : 0, false);
     let last = performance.now(), frames = 0; const perf = { t: 0, n: 0, prev: performance.now(), done: isThumb };
     renderer.setAnimationLoop((now) => {
-      const rdt = Math.min(.05, (now - last) / 1000); last = now;
+      const rdt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; // el primer cuadro puede traer una marca anterior a `last`: sin tiempo negativo
       // rendimiento adaptativo: si el equipo no llega a ~30 fps, baja resolución y sombras (una sola vez)
       if (frames > 30 && frames <= 150 && !perf.done) { perf.t += (now - perf.prev); perf.n++; if (frames === 150) { perf.done = true; if (perf.t / perf.n > 33) { renderer.setPixelRatio(1); key.shadow.mapSize.set(1024, 1024); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } resize(); } } }
       perf.prev = now;

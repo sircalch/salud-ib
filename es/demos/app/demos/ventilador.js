@@ -90,7 +90,13 @@ createDemo({
     const matt = new THREE.Mesh(new THREE.BoxGeometry(14, 1.0, 5.6), new THREE.MeshPhysicalMaterial({ color: '#9fadb8', roughness: .92, sheen: .25, sheenColor: new THREE.Color('#d5dde3') })); matt.position.set(.6, -.38, 0); matt.receiveShadow = true; scene.add(matt);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(14.4, .3, 6.0), realMat('metal', { color: '#8b939c', roughness: .4 })); frame.position.set(.6, -1.05, 0); scene.add(frame);
     for (const x of [-6.2, 7.4]) for (const z of [-2.6, 2.6]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 3.4, 12), realMat('metal', { color: '#9aa2ab' })); leg.position.set(x, -2.8, z); scene.add(leg); }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(5.5, .9, .08), realMat('plastic', { color: '#c9d0d6', roughness: .5 })); rail.position.set(2.4, .55, -2.9); scene.add(rail);
+    { // barandal tubular anclado al bastidor: pasamanos redondeado, travesaño y postes (nada flota)
+      const steel = realMat('metal', { color: '#c3cbd2', roughness: .32 }), z = -2.98, x0 = -.35, x1 = 5.15, yT = 1.0, v = (x, y) => new THREE.Vector3(x, y, z);
+      const bar = (a, b, r) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 20), steel); m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; scene.add(m); };
+      const top = new THREE.CurvePath(); top.add(new THREE.LineCurve3(v(x0, -1.05), v(x0, yT - .3))); top.add(new THREE.QuadraticBezierCurve3(v(x0, yT - .3), v(x0, yT), v(x0 + .3, yT))); top.add(new THREE.LineCurve3(v(x0 + .3, yT), v(x1 - .3, yT))); top.add(new THREE.QuadraticBezierCurve3(v(x1 - .3, yT), v(x1, yT), v(x1, yT - .3))); top.add(new THREE.LineCurve3(v(x1, yT - .3), v(x1, -1.05)));
+      const hr = new THREE.Mesh(new THREE.TubeGeometry(top, 220, .085, 16, false), steel); hr.castShadow = true; scene.add(hr);
+      bar(v(x0, .42), v(x1, .42), .05); for (let k = 1; k < 5; k++) bar(v(x0 + (x1 - x0) * k / 5, -1.05), v(x0 + (x1 - x0) * k / 5, yT), .045);
+    }
     const pillow = new THREE.Mesh(pillowGeo(), pillowMat()); pillow.castShadow = true; pillow.scale.set(1.3, .32, 2.0); pillow.position.copy(torso.localToWorld(L(0, -40, 1590))).setY(.12); pillow.receiveShadow = true; scene.add(pillow);
     // pantalón: tapa el corte del modelo en la cadera
     { const cloth = new THREE.MeshPhysicalMaterial({ color: '#7d93a8', roughness: .92, sheen: .45, sheenColor: new THREE.Color('#b8c7d6'), side: THREE.DoubleSide });

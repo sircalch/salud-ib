@@ -56,6 +56,50 @@ const QUIZ = [
     e: { es: 'Volumen = distensibilidad × presión.', en: 'Volume = compliance × pressure.' } }
 ];
 
+// Malla de una superficie implícita (surface nets): un vértice por celda cruzada y un quad por arista con cambio de signo
+function surfaceNets(f, box, h, grad) {
+  const n = box.getSize(new THREE.Vector3()).divideScalar(h).ceil().addScalar(1), nx = n.x, ny = n.y, nz = n.z, o = box.min;
+  const val = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k);
+  for (let bk = 0; bk < nz; bk += 4) for (let bj = 0; bj < ny; bj += 4) for (let bi = 0; bi < nx; bi += 4) { // bloques lejos de la superficie: una sola evaluación (carga más rápida)
+    const far = f(o.x + (bi + 1.5) * h, o.y + (bj + 1.5) * h, o.z + (bk + 1.5) * h), skip = Math.abs(far) > 5 * h;
+    for (let k = bk; k < Math.min(nz, bk + 4); k++) for (let j = bj; j < Math.min(ny, bj + 4); j++) for (let i = bi; i < Math.min(nx, bi + 4); i++) val[at(i, j, k)] = skip ? far : f(o.x + i * h, o.y + j * h, o.z + k * h); }
+  const cell = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], idx = [], g = new THREE.Vector3(), p = new THREE.Vector3();
+  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const v = []; for (let c = 0; c < 8; c++) v.push(val[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]);
+    let sx = 0, sy = 0, sz = 0, m = 0;
+    for (const [a, b] of E) if ((v[a] < 0) !== (v[b] < 0)) { const t = v[a] / (v[a] - v[b]); sx += (a & 1) + t * ((b & 1) - (a & 1)); sy += ((a >> 1) & 1) + t * (((b >> 1) & 1) - ((a >> 1) & 1)); sz += (a >> 2) + t * ((b >> 2) - (a >> 2)); m++; }
+    if (!m) continue;
+    p.set(o.x + (i + sx / m) * h, o.y + (j + sy / m) * h, o.z + (k + sz / m) * h); grad(p, g);
+    cell[at(i, j, k)] = pos.length / 3; pos.push(p.x, p.y, p.z); nor.push(g.x, g.y, g.z);
+  }
+  const P = new THREE.Vector3(), Q = new THREE.Vector3(), R = new THREE.Vector3();
+  const tri = (a, b, c) => { P.fromArray(pos, a * 3); Q.fromArray(pos, b * 3).sub(P); R.fromArray(pos, c * 3).sub(P); Q.cross(R); const d = Q.x * nor[a * 3] + Q.y * nor[a * 3 + 1] + Q.z * nor[a * 3 + 2]; if (d >= 0) idx.push(a, b, c); else idx.push(a, c, b); };
+  const st = [1, nx, nx * ny];
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) for (let d = 0; d < 3; d++) {
+    const a = at(i, j, k); if ((val[a] < 0) === (val[a + st[d]] < 0)) continue;
+    const u = st[(d + 1) % 3], w = st[(d + 2) % 3], q = [cell[a - u - w], cell[a - w], cell[a], cell[a - u]];
+    if (q.some((x) => x < 0)) continue; tri(q[0], q[1], q[2]); tri(q[0], q[2], q[3]);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(idx); geo.computeBoundingSphere(); return geo;
+}
+// Red capilar fina pintada sobre el tejido: bordes de celdas de Voronoi en 3D
+function capillaryNet(mat) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey?.bind(mat);
+  mat.onBeforeCompile = (sh, r) => { prev?.call(mat, sh, r);
+    sh.vertexShader = 'varying vec3 vCapP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCapP = position;');
+    sh.fragmentShader = `varying vec3 vCapP;
+vec3 capH(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+float capNet(vec3 x) { vec3 c = floor(x), f = fract(x); float a = 8.0, b = 8.0; for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec3 o = vec3(float(i), float(j), float(k)); float d = length(o + capH(c + o) - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return 1.0 - smoothstep(0.04, 0.13, b - a); }
+` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.035, 0.055), 0.72 * capNet(vCapP * 17.0 + 0.35 * sin(vCapP.yzx * 31.0)));');
+  };
+  mat.customProgramCacheKey = () => (key ? key() : '') + 'capnet';
+}
+function taperEnds(geo, curve, seg, rad, r) {
+  const p = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) { const u = i / seg, k = .25 + .75 * Math.min(1, Math.min(u, 1 - u) / .2); if (k >= 1) continue; curve.getPointAt(u, c); for (let j = 0; j <= rad; j++) { const n = i * (rad + 1) + j; v.fromBufferAttribute(p, n).sub(c).multiplyScalar(k).add(c); p.setXYZ(n, v.x, v.y, v.z); } }
+}
+
 createDemo({
   title: { es: 'Cómo respiras', en: 'How you breathe' }, accent: '#7dd3fc', bg: '#05070b', bgTop: '#1d2432', fog: .03, floorY: -3.0,
   camera: chapters[0].cam, thumb: { pos: [2.2, .8, 7.6], target: [0, .2, 0], chapter: 0 }, credit: BP3D_CREDIT, sources: { es: 'Modelo de un compartimento: presión = volumen/distensibilidad + resistencia × flujo.', en: 'Single-compartment model: pressure = volume/compliance + resistance × flow.' }, bloom: { strength: .72, radius: .5, threshold: .2 }, maxDist: 20, chapters,
@@ -111,40 +155,56 @@ createDemo({
     const alv = new THREE.Group(); alv.position.set(6.2, .9, 0); scene.add(alv);
     // acino pulmonar: bronquiolo terminal → conductos alveolares → racimos de alvéolos con red capilar
     let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const tissue = realMat('lung', { color: '#e6a3a8', transmission: .2, thickness: .15, roughness: .55, sheen: .8 });
     const bro = V(-.5, .35, 0);
-    alv.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-1.7, 1.25, 0), V(-1.0, .75, .05), bro]), 30, .11, 14, false), realMat('cartilage', { color: '#d9b9b2' })));
+    const broCurve = new THREE.CatmullRomCurve3([V(-1.7, 1.25, 0), V(-1.0, .75, .05), bro]);
+    alv.add(new THREE.Mesh(new THREE.TubeGeometry(broCurve, 30, .11, 20, false), realMat('cartilage', { color: '#d9b9b2' })));
     const ends = [V(.15, .62, .38), V(.25, -.12, -.34), V(-.12, -.5, .38)];
-    const sacs = [], caps = [];
-    const alvGeo = (r) => { const g = new THREE.SphereGeometry(r, 40, 28), q = g.attributes.position, v = V(0, 0, 0); const k1 = rnd() * 9, k2 = rnd() * 9;
-      for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = 1 + .07 * Math.sin(v.x * 18 + k1) * Math.sin(v.y * 15 + k2) + .05 * Math.sin(v.z * 22 + k1); v.multiplyScalar(n); q.setXYZ(i, v.x, v.y, v.z); } const nn = g.attributes.normal; for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i).normalize(); nn.setXYZ(i, v.x, v.y, v.z); } return g; }; // normales radiales: sombreado suave y sin costura
+    // el acino es UNA sola superficie (unión suave de sacos y conductos): sin esferas que se cortan ni conductos abiertos
+    const sacs = [], caps = [], prims = [];
+    const capsule = (p, q, r) => prims.push({ p: p.clone(), q: q.clone(), r });
+    capsule(broCurve.getPointAt(.84), bro, .118);
     for (const E of ends) {
       const duct = new THREE.CatmullRomCurve3([bro, bro.clone().lerp(E, .5).add(V(0, .05, 0)), E]);
-      alv.add(new THREE.Mesh(new THREE.TubeGeometry(duct, 20, .065, 10, false), tissue));
-      for (let i = 0; i < 13; i++) {
-        const t = .35 + .65 * rnd(); duct.getPointAt(t, tmp); const d = V(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), r = .1 + .07 * rnd();
-        const c0 = tmp.clone().addScaledVector(d, .08 + r * .9);
-        const m = new THREE.Mesh(alvGeo(r), tissue); m.position.copy(c0); m.castShadow = true; alv.add(m); sacs.push(m);
-        for (let j = 0; j < 5; j++) { // red capilar: caminatas sinuosas sobre la superficie del alvéolo (no círculos máximos)
-          const R = r * 1.03, p0 = V(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), t0 = V(rnd() - .5, rnd() - .5, rnd() - .5); t0.addScaledVector(p0, -t0.dot(p0)).normalize();
-          const pts = []; for (let k = 0; k < 18; k++) { pts.push(c0.clone().addScaledVector(p0, R * (1 + .012 * Math.sin(k * 1.7 + j))));
-            const axis = p0.clone().cross(t0).normalize(); p0.applyAxisAngle(axis, .14); t0.applyAxisAngle(axis, .14); t0.applyAxisAngle(p0, (rnd() - .5) * 1.1); t0.addScaledVector(p0, -t0.dot(p0)).normalize(); }
-          const cv = new THREE.CatmullRomCurve3(pts); caps.push(cv);
-          alv.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 40, .0085, 6, false), realMat('artery', { color: '#9c2a38' })));
-        }
+      for (let i = 0; i < 10; i++) capsule(duct.getPointAt(i / 10), duct.getPointAt((i + 1) / 10), .085 - .02 * (i / 10));
+      for (let i = 0; i < 14; i++) {
+        const t = i === 13 ? 1 : .35 + .65 * rnd(); duct.getPointAt(t, tmp); const d = V(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), r = i === 13 ? .15 : .1 + .07 * rnd();
+        const c0 = tmp.clone().addScaledVector(d, i === 13 ? .04 : .08 + r * .9);
+        capsule(c0, c0, r); sacs.push({ position: c0, r });
       }
+    }
+    const sdf = (x, y, z) => { let d = 9; for (const m of prims) { const ax = x - m.p.x, ay = y - m.p.y, az = z - m.p.z, bx = m.q.x - m.p.x, by = m.q.y - m.p.y, bz = m.q.z - m.p.z, l = bx * bx + by * by + bz * bz;
+      const h = l > 0 ? clamp((ax * bx + ay * by + az * bz) / l, 0, 1) : 0, dx = ax - bx * h, dy = ay - by * h, dz = az - bz * h, v = Math.sqrt(dx * dx + dy * dy + dz * dz) - m.r;
+      const k = clamp(.5 + .5 * (d - v) / .035, 0, 1); d = d + (v - d) * k - .035 * k * (1 - k); }
+      return d + .0035 * Math.sin(x * 41 + z * 13) * Math.sin(y * 37 - x * 11); };
+    const grad = (p, out) => { const e = .004; return out.set(sdf(p.x + e, p.y, p.z) - sdf(p.x - e, p.y, p.z), sdf(p.x, p.y + e, p.z) - sdf(p.x, p.y - e, p.z), sdf(p.x, p.y, p.z + e) - sdf(p.x, p.y, p.z - e)).normalize(); };
+    const box = new THREE.Box3(); for (const m of prims) for (const q of [m.p, m.q]) { box.expandByPoint(q.clone().addScalar(m.r + .06)); box.expandByPoint(q.clone().addScalar(-m.r - .06)); }
+    const surf = surfaceNets(sdf, box, .018, grad);
+    const pivot = box.getCenter(V(0, 0, 0)), acini = new THREE.Group(), inner = new THREE.Group(); acini.position.copy(pivot); inner.position.copy(pivot).negate(); acini.add(inner); alv.add(acini);
+    const tissue = realMat('lung', { color: '#e6a3a8', transmission: .12, thickness: .15, roughness: .55, sheen: .8 });
+    capillaryNet(tissue);
+    const body = new THREE.Mesh(surf, tissue); body.castShadow = true; body.receiveShadow = true; inner.add(body);
+    // vasos capilares principales: caminan sobre la propia superficie, así quedan pegados y continuos
+    const capMat = realMat('artery', { color: '#a82c3c' }); capMat.transparent = true; capMat.opacity = .62; capMat.depthWrite = false;
+    const onSurf = (p) => { const g = V(0, 0, 0); for (let i = 0; i < 6; i++) p.addScaledVector(grad(p, g), -(sdf(p.x, p.y, p.z) - .008)); return p; };
+    for (const S0 of sacs) for (let j = 0; j < 4; j++) {
+      const p = onSurf(S0.position.clone().addScaledVector(V(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), S0.r + .02)), dir = V(rnd() - .5, rnd() - .5, rnd() - .5), n = V(0, 0, 0), pts = [p.clone()];
+      for (let k = 0; k < 14; k++) { grad(p, n); dir.addScaledVector(n, -dir.dot(n)).normalize().applyAxisAngle(n, (rnd() - .5) * .9); const old = p.clone(); onSurf(p.addScaledVector(dir, .024)); if (p.distanceTo(old) < .004) break; dir.copy(p).sub(old).normalize(); pts.push(p.clone()); }
+      if (pts.length < 5) pts.push(pts[pts.length - 1].clone().add(V(.01, .01, 0)));
+      const cv = new THREE.CatmullRomCurve3(pts); caps.push(cv);
+      const tube = new THREE.TubeGeometry(cv, pts.length * 3, .0115, 8, false); taperEnds(tube, cv, pts.length * 3, 8, .0115);
+      const tm = new THREE.Mesh(tube, capMat); tm.renderOrder = 2; inner.add(tm);
     }
     const capCurve = caps[0];
     // glóbulos rojos bicóncavos (tamaño exagerado para que se vean)
     const prof = []; for (let i = 0; i <= 16; i++) { const x = i / 16; prof.push(new THREE.Vector2(x, .5 * Math.sqrt(Math.max(0, 1 - x * x)) * (.14 + 2 * x * x - 1.12 * x ** 4))); }
     for (let i = 16; i >= 0; i--) { const x = i / 16; prof.push(new THREE.Vector2(x, -.5 * Math.sqrt(Math.max(0, 1 - x * x)) * (.14 + 2 * x * x - 1.12 * x ** 4))); }
-    const rbcGeo = new THREE.LatheGeometry(prof, 24); rbcGeo.scale(.05, .05, .05); rbcGeo.computeVertexNormals();
+    const rbcGeo = new THREE.LatheGeometry(prof, 24); rbcGeo.scale(.021, .021, .021); rbcGeo.computeVertexNormals();
     const RBC_N = 90, rbc = new THREE.InstancedMesh(rbcGeo, new THREE.MeshPhysicalMaterial({ roughness: .35, clearcoat: .4, sheen: .5, sheenColor: new THREE.Color('#ff9a9a') }), RBC_N);
-    rbc.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(RBC_N * 3), 3); alv.add(rbc);
+    rbc.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(RBC_N * 3), 3); rbc.frustumCulled = false; inner.add(rbc);
     const cells = Array.from({ length: RBC_N }, () => ({ c: caps[Math.floor(rnd() * caps.length)], u: rnd(), sp: .25 + .2 * rnd(), rot: new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6) }));
     const gN = 80, gasGeo = new THREE.BufferGeometry(); gasGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(gN * 3), 3));
     const co2Geo = new THREE.BufferGeometry(); co2Geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(gN * 3), 3));
-    alv.add(new THREE.Points(gasGeo, pointsMat(C.o2, .05, 1))); alv.add(new THREE.Points(co2Geo, pointsMat(C.co2, .05, 1)));
+    inner.add(new THREE.Points(gasGeo, pointsMat(C.o2, .05, 1)), new THREE.Points(co2Geo, pointsMat(C.co2, .05, 1)));
     const gas = Array.from({ length: gN }, () => { const sac = sacs[Math.floor(Math.random() * sacs.length)]; return { k: Math.random(), sac, cap: caps[sacs.indexOf(sac) * 4], cu: Math.random() }; });
 
     const bbR = G.lungR.boundingBox, bbL = G.lungL.boundingBox;
@@ -153,8 +213,8 @@ createDemo({
     c.label({ es: 'Pulmón izquierdo', en: 'Left lung' }, { es: '2 lóbulos', en: '2 lobes' }, V(bbL.max.x + .2, (bbL.min.y + bbL.max.y) / 2 + .6, cL.z + .4), C.lung);
     c.label({ es: 'Diafragma', en: 'Diaphragm' }, { es: 'el motor', en: 'the engine' }, V(diaBB.max.x * .7, diaBB.min.y + .3, diaBB.max.z), C.dia);
     c.label({ es: 'Costillas', en: 'Ribs' }, null, V(G.ribsR.boundingBox.min.x - .1, 0, .6), C.rib);
-    c.label({ es: 'Alvéolos', en: 'Alveoli' }, null, V(6.9, 1.6, .3), C.lung);
-    c.label({ es: 'Capilar', en: 'Capillary' }, { es: 'O₂ entra · CO₂ sale', en: 'O₂ in · CO₂ out' }, V(5.7, .1, .6), C.cap);
+    c.label({ es: 'Alvéolos', en: 'Alveoli' }, null, sacs.reduce((m, q) => (q.position.x + q.position.y + q.position.z > m.position.x + m.position.y + m.position.z ? q : m)).position.clone().add(V(.08, .08, .08)).add(alv.position), C.lung); // sobre un saco real
+    c.label({ es: 'Capilar', en: 'Capillary' }, { es: 'O₂ entra · CO₂ sale', en: 'O₂ in · CO₂ out' }, caps.map((q) => q.getPointAt(.5)).reduce((m, q) => (q.z - q.x * .6 - Math.abs(q.y + .05) > m.z - m.x * .6 - Math.abs(m.y + .05) ? q : m)).clone().add(alv.position), C.cap);
 
     const mon = c.side({ es: 'Monitor respiratorio', en: 'Breathing monitor' }, 120);
     const vCan = document.createElement('canvas'); vCan.width = mon.canvas.width; vCan.height = mon.canvas.height;
@@ -189,7 +249,7 @@ createDemo({
       // alvéolos (solo en su capítulo)
       alv.visible = c.chapter() === 3; torso.visible = !alv.visible || c.chapter() !== 3;
       if (c.chapter() === 3) torso.visible = false;
-      sacs.forEach((s, i) => s.scale.setScalar(1 + .06 * n + .02 * Math.sin(c.time * 2 + i)));
+      acini.scale.setScalar(1 + .045 * n + .006 * Math.sin(c.time * 2));
       const ga = gasGeo.attributes.position, ca = co2Geo.attributes.position;
       gas.forEach((g, i) => {
         g.k += dt * .35; if (g.k > 1) { g.k = 0; g.sac = sacs[Math.floor(Math.random() * sacs.length)]; g.cap = caps[sacs.indexOf(g.sac) * 4]; g.cu = Math.random(); }
@@ -197,7 +257,7 @@ createDemo({
         ga.setXYZ(i, lerp(sp2.x, tmp.x, k), lerp(sp2.y, tmp.y, k), lerp(sp2.z, tmp.z, k));
         ca.setXYZ(i, lerp(tmp.x, sp2.x, k) + .03, lerp(tmp.y, sp2.y, k), lerp(tmp.z, sp2.z, k));
       });
-      if (alv.visible) { const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), one = V(1, 1, 1), col = new THREE.Color(), dark = new THREE.Color('#5e0f1c'), oxy = new THREE.Color('#e0263a');
+      if (alv.visible) { const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), one = V(1, 1, 1), col = new THREE.Color(), dark = new THREE.Color('#82182a'), oxy = new THREE.Color('#e0263a');
         cells.forEach((cl, i) => { cl.u += dt * cl.sp; if (cl.u > 1) { cl.u = 0; cl.c = caps[Math.floor(Math.random() * caps.length)]; }
           cl.c.getPointAt(cl.u, tmp); cl.rot.x += dt * 1.3; cl.rot.y += dt * .9; Q.setFromEuler(cl.rot); M.compose(tmp, Q, one); rbc.setMatrixAt(i, M);
           col.copy(dark).lerp(oxy, smooth(.15, .85, cl.u)); rbc.setColorAt(i, col); });

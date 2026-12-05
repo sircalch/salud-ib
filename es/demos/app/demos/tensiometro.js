@@ -114,7 +114,7 @@ createDemo({
     }
     if (ci === 2) ui.seg([{ value: 'normal', label: { es: 'Normal', en: 'Normal' } }, { value: 'htn', label: { es: 'Hipertenso', en: 'Hypertensive' } }, { value: 'low', label: { es: 'Hipotenso', en: 'Hypotensive' } }], S.pt, (v) => { S.pt = v; S.P = 0; resetFound(); });
     if (ci === 3) ui.slider({ es: 'Presión del brazalete', en: 'Cuff pressure' }, { min: 0, max: 200, step: 1, value: S.manual ?? 130, fmt: (v) => v + ' mmHg' }, (v) => { S.manual = v; });
-    if (ci === 4) { c.state.mR = ui.metric({ es: 'resultado (PAM)', en: 'result (MAP)' }, 'mmHg'); ui.button({ es: 'Medición automática', en: 'Automatic reading' }, () => startAuto(c)); }
+    if (ci === 4) { c.state.mR = ui.metric({ es: 'resultado (PAM)', en: 'result (MAP)' }, 'mmHg'); ui.button({ es: 'Medición automática', en: 'Automatic reading' }, () => c.state.startAuto?.(c)); }
     if (ci === 5) ui.seg([{ value: 'ok', label: { es: 'Correcto', en: 'Correct' } }, { value: 'small', label: { es: 'Brazalete chico', en: 'Small cuff' } }, { value: 'low', label: { es: 'Brazo sin apoyo', en: 'Unsupported arm' } }, { value: 'fast', label: { es: 'Desinflar rápido', en: 'Fast deflation' } }], S.err, (v) => { S.err = v; S.P = 0; resetFound(); });
     if (ci === 6) ui.button({ es: 'Abrir quiz', en: 'Open quiz' }, () => c.quiz(QUIZ));
   },
@@ -130,7 +130,8 @@ createDemo({
       arm.quaternion.setFromRotationMatrix(mW.multiply(mL.transpose())); }
     const add = (geo, kind, opts, ghost, color = '#ffb38a') => { const m = holoMesh(geo, color, { real: kind, realOpts: opts, ghost, opacity: .012, rim: .4, intensity: .6, edges: false }); arm.add(m); return m; };
     const skin = add(BD.geo.skin, 'skin', { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, .05);
-    for (const k of ['humerus', 'radius', 'ulna', 'hand']) add(A.geo[k], 'bone', {}, .55, '#ffe9c7');
+    for (const k of ['humerus', 'radius', 'ulna']) add(A.geo[k], 'bone', {}, .55, '#ffe9c7');
+    { const hb = add(A.geo.hand, 'bone', {}, .55, '#ffe9c7'); c.onFrame(() => { hb.visible = xray.k > .03; }); } // las puntas de las falanges asomaban por la piel de los dedos
     for (const k of ['biceps', 'brachialis', 'triceps', 'brachiorad']) add(A.geo[k], 'muscle', {}, .16, '#ff7a7a');
     const skinReal = skin.userData.real;
     // cama: el paciente descansa sobre ella
@@ -237,8 +238,8 @@ createDemo({
     const mkTube = (pts, r = .042) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, r, 10), tubeMat); m.castShadow = true; scene.add(m); return m; };
     const eA = exitW(-W * .15, .25), eB = exitW(W * .1, .3);
     const tubeA = { pts: (() => { const n = nipple.getWorldPosition(V(0, 0, 0)); return [eA, eA.clone().add(V(-.08, .2, .34)), V(-1.03, 2.1, .74), V(-1.25, .95, 1.03), V(-1.5, .14, 1.22), V(-1.88, .09, 1.4), V(n.x, .16, n.z - .09), n]; })(), n: 2, r: .042 }; tubeA.m = mkTube(tubeA.pts);
-    const vtip = valve.getWorldPosition(V(0, 0, 0)).add(V(-.18, .05, 0));
-    const tubeB = { pts: [eB, eB.clone().add(V(.04, .18, .38)), V(-.86, 2.06, .75), V(-.66, .9, 1.04), V(-.62, .12, 1.34), V(-1.0, .1, 1.56), vtip.clone().add(V(-.24, -.16, -.05)), vtip], n: 2, r: .042 }; tubeB.m = mkTube(tubeB.pts);
+    bulb.updateMatrixWorld(true); const vtip = bulb.localToWorld(V(0, .68, 0)), vin = bulb.localToWorld(V(0, 1.02, 0)).setY(.34); // el tubo entra por la boca de la válvula, en su mismo eje
+    const tubeB = { pts: [eB, eB.clone().add(V(.04, .18, .38)), V(-.86, 2.06, .75), V(-.66, .9, 1.04), V(-.62, .12, 1.34), V(-.92, .1, 1.24), V(-1.36, .13, 1.27), vin, vtip], n: 2, r: .042 }; tubeB.m = mkTube(tubeB.pts);
     // ---- estetoscopio sobre la fosa del codo ----
     const fossa = arm.localToWorld(hp[Math.floor(hp.length * .55)].clone());
     let top = null; { let bd = 1e9; for (let i = 0; i < sp.count; i += 2) { const w = arm.localToWorld(tv.fromBufferAttribute(sp, i).clone()); const d = (w.x - fossa.x) ** 2 + (w.z - fossa.z) ** 2 - w.y * .004; if (d < bd && w.y > fossa.y) { bd = d; top = w; } } }
@@ -249,9 +250,14 @@ createDemo({
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .26, 16), chrome); stem.position.set(.12, .14, 0); stem.rotation.z = -1.0; steth.add(stem);
     const sTip = stem.getWorldPosition(V(0, 0, 0)).add(V(.14, .08, 0)), tubeS = { n: 2, r: .05 };
     { const rest = V(sTip.x + 1.2, .07, sTip.z + 1.5); tubeS.pts = [sTip, sTip.clone().add(V(.2, .2, .32)), V(sTip.x + .47, sTip.y - .1, .76), V(sTip.x + .72, .95, 1.04), V(sTip.x + .93, .13, 1.23), rest]; tubeS.m = mkTube(tubeS.pts, .05);
-      // yugo y olivas del estetoscopio apoyados sobre la cama
-      for (const sgn of [-1, 1]) { const end = rest.clone().add(V(.9, .05, sgn * .35)); const bin = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([rest, rest.clone().add(V(.35, .12, sgn * .1)), end]), 30, .022, 8), chrome); bin.castShadow = true; scene.add(bin);
-        const tip = new THREE.Mesh(new THREE.SphereGeometry(.05, 16, 12), realMat('rubber', { color: '#1d2228' })); tip.position.copy(end); scene.add(tip); } }
+      // auriculares apoyados sobre la cama: pieza en Y, dos arcos cromados con muelle y olivas anatómicas
+      const part = (geo, mat, p) => { const m = new THREE.Mesh(geo, mat); m.position.copy(p); m.castShadow = true; scene.add(m); return m; };
+      part(new THREE.SphereGeometry(.075, 24, 16), tubeMat, rest).scale.set(1.5, .85, 1);
+      const arcs = [-1, 1].map((sgn) => { const cv = new THREE.CatmullRomCurve3([[0, 0, .02], [.2, 0, .15], [.55, 0, .31], [.9, .005, .32], [1.12, .02, .24], [1.24, .04, .13]].map(([x, y, z]) => rest.clone().add(V(x, y, sgn * z))));
+        part(new THREE.TubeGeometry(cv, 60, .028, 12), chrome, V(0, 0, 0));
+        const tip = part(new THREE.SphereGeometry(.062, 24, 16), realMat('rubber', { color: '#1d2228', roughness: .6 }), cv.getPoint(1)); tip.scale.set(1, .85, 1.35); tip.quaternion.setFromUnitVectors(V(0, 0, 1), cv.getTangent(1)); return cv; });
+      const a0 = arcs[0].getPointAt(.3), a1 = arcs[1].getPointAt(.3), mid = a0.clone().lerp(a1, .5).add(V(-.14, .01, 0));
+      part(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a0, mid, a1), 30, .014, 8), chrome, V(0, 0, 0)); }
     // ---- etiquetas ----
     const cuffTop = arm.localToWorld(pnt(upTh, 0, TH * 2, V(0, 0, 0)));
     c.label({ es: 'Brazalete', en: 'Cuff' }, { es: 'bolsa de aire', en: 'air bladder' }, cuffTop, '#8fb0ff'); // 0
@@ -309,6 +315,7 @@ createDemo({
     const yOf = (p) => MH - 12 - p / 200 * (MH - 24);
     // ---- automático oscilométrico ----
     function startAuto(cc) { S.auto = { st: 'inflate', target: Math.max(165, eff().sbp + 30), t: 0, steps: [], res: null }; S.P = Math.max(S.P, 0); cc.toast(lang === 'en' ? 'Inflating…' : 'Inflando…'); }
+    c.state.startAuto = startAuto;
     const oscAmp = (P) => { const e = eff(), map = e.dbp + (e.sbp - e.dbp) / 3, sa = (e.sbp - map) / Math.sqrt(Math.log(2)), sb = (map - e.dbp) / Math.sqrt(Math.log(1 / .8)); return 3.2 * Math.exp(-(((P - map) / (P > map ? sa : sb)) ** 2)); };
     // ---- bucle ----
     let pumpSq = 0;

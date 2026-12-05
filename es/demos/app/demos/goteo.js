@@ -88,13 +88,18 @@ createDemo({
     const pole = holoMesh(new THREE.CylinderGeometry(.035, .035, 8.0, 16), C.pole, { real: 'metal', opacity: .05, rim: .4, edges: false }); pole.position.set(-.85, -.6, -.1); scene.add(pole);
     const arm = holoMesh(new THREE.CylinderGeometry(.03, .03, .9, 12), C.pole, { real: 'metal', opacity: .05, rim: .4, edges: false }); arm.rotation.z = Math.PI / 2; arm.position.set(-.42, 3.35, -.1); scene.add(arm);
     const hook = new THREE.Mesh(new THREE.TorusGeometry(.08, .015, 8, 24, Math.PI * 1.5), realMat('metal')); hook.position.set(0, 3.25, -.1); scene.add(hook);
-    const baseFoot = holoMesh(new THREE.CylinderGeometry(.55, .6, .08, 5), C.pole, { real: 'plasticDark', realOpts: { color: '#4a525c', roughness: .6 }, opacity: .05, rim: .4 }); baseFoot.position.set(-.85, -4.58, -.1); scene.add(baseFoot);
+    { // base rodante de cinco patas con ruedas
+      const dark = realMat('plasticDark', { color: '#59626e', roughness: .5 }), tire = realMat('rubber', { color: '#20242a', roughness: .85 });
+      const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(-.85 + x, y, -.1 + z); m.castShadow = true; scene.add(m); return m; };
+      add(new THREE.CylinderGeometry(.09, .17, .2, 28), dark, 0, -4.34, 0);
+      for (let i = 0; i < 5; i++) { const t = i / 5 * Math.PI * 2 + .3, cx = Math.cos(t), cz = Math.sin(t), leg = add(new THREE.CylinderGeometry(.042, .065, .66, 14), dark, cx * .36, -4.385, cz * .36); leg.quaternion.setFromUnitVectors(V(0, 1, 0), V(cx, -.07, cz).normalize()); add(new THREE.CylinderGeometry(.045, .045, .08, 14), dark, cx * .68, -4.43, cz * .68); const wh = add(new THREE.CylinderGeometry(.105, .105, .085, 24), tire, cx * .68, -4.495, cz * .68); wh.rotation.set(Math.PI / 2, 0, -t); }
+    }
     // bolsa
     const bagGeo = new THREE.BoxGeometry(1.0, 1.45, .36, 10, 14, 4); const bp = bagGeo.attributes.position;
     for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i); const bx = 1 - (x / .5) ** 2, by = 1 - (y / .725) ** 4; bp.setZ(i, z * (.35 + .65 * bx) * (.5 + .5 * by)); bp.setX(i, x * (1 - .25 * smooth(.45, .725, y))); }
     bagGeo.computeVertexNormals();
     const bagZ = (x, y) => .18 * (.35 + .65 * (1 - (x / .5) ** 2)) * (.5 + .5 * (1 - (y / .725) ** 4)) + .006; // superficie delantera de la bolsa
-    const bag = holoMesh(bagGeo, C.bag, { real: 'bagPlastic', realOpts: { side: THREE.DoubleSide, roughness: .36, clearcoat: 0, envMapIntensity: .6, specularIntensity: .45 }, shadow: false, opacity: .015, rim: .45, intensity: .7, scan: .04, edgeOpacity: .2, edgeAngle: 40 }); bag.position.set(0, 2.35, 0); scene.add(bag);
+    const bag = holoMesh(bagGeo, C.bag, { real: 'bagPlastic', realOpts: { side: THREE.DoubleSide, color: '#eaf7ff', transmission: 0, transparent: true, opacity: .16, depthWrite: false, roughness: .16, clearcoat: .9, clearcoatRoughness: .12, envMapIntensity: 1.1, specularIntensity: .8 }, shadow: false, opacity: .015, rim: .45, intensity: .7, scan: .04, edgeOpacity: .2, edgeAngle: 40 }); bag.position.set(0, 2.35, 0); scene.add(bag);
     // etiqueta impresa de la bolsa
     { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 420; const g = cv.getContext('2d');
       g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(0, 0, 512, 420); g.fillStyle = '#0b4f8a'; g.fillRect(0, 0, 512, 70);
@@ -109,7 +114,7 @@ createDemo({
       lab.position.set(-.05, 2.33, 0); scene.add(lab); }
     const fluidWrap = new THREE.Group(); fluidWrap.position.set(0, 2.35 - .7, 0); scene.add(fluidWrap);
     const fluidGeo = bagGeo.clone(); fluidGeo.scale(.9, .94, .82); fluidGeo.translate(0, .7, 0);
-    const fluid = new THREE.Mesh(fluidGeo, realMat('fluid', { color: '#d7f0ff', roughness: .34, clearcoat: 0, envMapIntensity: .6, specularIntensity: .45 })); fluidWrap.add(fluid);
+    const fluid = new THREE.Mesh(fluidGeo, realMat('fluid', { color: '#c4e8fb', transmission: 0, transparent: true, opacity: .46, depthWrite: false, roughness: .14, clearcoat: 1, clearcoatRoughness: .1, envMapIntensity: 1.15, specularIntensity: .8, emissive: '#5d9fc4', emissiveIntensity: .16 })); fluidWrap.add(fluid);
     // graduaciones
     const gpts = []; for (let i = 1; i < 10; i++) { const y = -.62 + i * .125, w = i % 2 ? .12 : .22; for (let k = 0; k < 6; k++) { const x0 = .3 - w + w * k / 6, x1 = x0 + w / 6; gpts.push(x0, y, bagZ(x0, y), x1, y, bagZ(x1, y)); } }
     const grad = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(gpts, 3)), new THREE.LineBasicMaterial({ color: '#2b3a4a', transparent: true, opacity: .85 })); grad.position.copy(bag.position); scene.add(grad);

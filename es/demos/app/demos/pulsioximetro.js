@@ -53,7 +53,7 @@ const QUIZ = [
 ];
 
 createDemo({
-  title: { es: 'La luz que mide el oxígeno', en: 'The light that measures oxygen' }, accent: '#ff4d6d', bg: '#06070b', bgTop: '#1d2330', fog: .045, exposure: .95, floorY: -1.25,
+  title: { es: 'La luz que mide el oxígeno', en: 'The light that measures oxygen' }, accent: '#ff4d6d', bg: '#06070b', bgTop: '#1d2330', fog: .045, exposure: .95,
   camera: chapters[0].cam, thumb: { pos: [3.4, 2.0, -3.9], target: [-.1, -.25, .4], chapter: 0 }, bloom: { strength: .7, radius: .5, threshold: .2 }, credit: BP3D_CREDIT, sources: { es: 'Calibración empírica aproximada SpO₂ ≈ 110 − 25·R y coeficientes de absorción didácticos.', en: 'Approximate empirical calibration SpO₂ ≈ 110 − 25·R and teaching absorption coefficients.' }, chapters,
   action(ui, c, ci) {
     c.state.mEst = ui.metric({ es: 'SpO₂ estimada', en: 'estimated SpO₂' }, '%');
@@ -128,6 +128,7 @@ createDemo({
       const pa = ag.attributes.position, tv = V(0, 0, 0), palm = new THREE.Box3(); for (let i = 0; i < pa.count; i++) { tv.fromBufferAttribute(pa, i); if (tv.y < wristY - .4 && tv.y > wristY - 4.5) palm.expandByPoint(hand.localToWorld(tv.clone())); }
       const deskY = hb.min.y - .02; floorM.position.y = deskY - 3;
       const desk = new THREE.Mesh(new THREE.BoxGeometry(80, .6, 50), new THREE.MeshPhysicalMaterial({ color: '#b9c3cb', roughness: .88, sheen: .3, sheenColor: new THREE.Color('#eef2f5') })); desk.position.set(-10, deskY - .3, 0); desk.receiveShadow = true; scene.add(desk);
+      const lit = new THREE.Color('#b9c3cb'), dim = new THREE.Color('#3a4655'); c.onFrame(() => { desk.material.color.copy(lit).lerp(dim, xray.k); desk.material.sheen = .3 * (1 - xray.k); }); // en rayos X la mesa se atenúa para que el interior contraste
       deskM = desk; }
     // uña sobre el dorso de la falange distal
     const db2 = new THREE.Box3().setFromObject(bones.children[2]);
