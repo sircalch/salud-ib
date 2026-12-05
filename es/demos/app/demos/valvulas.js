@@ -1,5 +1,5 @@
 // Demo: Válvulas y ruidos del corazón / Heart valves and sounds — corazón, válvulas y piel reales (BodyParts3D)
-import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, cutStumps, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, cutStumps, PULM_ENDS, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CEN = [21.5, -121.9, 1237], SC = 1 / 45;
@@ -75,8 +75,10 @@ createDemo({
     // corazón real y opaco, abierto en un corte frontal: se quita la mitad anterior para ver las cuatro válvulas (como una pieza de anatomía)
     const cut = new THREE.Plane(V(0, 0, -1), Math.max(...['tricuspid', 'mitral', 'pulmonary'].map((k) => VP.geo[k].boundingSphere.center.z)) - .02);
     // extremos de los vasos: cortes limpios con borde de pared y luz oscura (los vasos pulmonares se cortan en el mismo plano frontal)
-    H.geo.pulmArtery = cutStumps(H.geo.pulmArtery, { from: .9, len: 1.15, planes: [cut], prune: true }); H.geo.pulmVeins = cutStumps(H.geo.pulmVeins, { from: .9, len: .95, planes: [cut], prune: true });
+    H.geo.pulmArtery = cutStumps(H.geo.pulmArtery, { from: .9, len: 1.2, planes: [cut], ends: PULM_ENDS, prune: true }); H.geo.pulmVeins = cutStumps(H.geo.pulmVeins, { from: .9, len: .95, planes: [cut], prune: true });
     H.geo.svc = cutStumps(H.geo.svc, { planes: [new THREE.Plane(V(0, -1, 0), 1.76)] }); for (const k of ['ivc', 'aorta']) H.geo[k] = cutStumps(H.geo[k], { planes: [new THREE.Plane(V(0, 1, 0), 1.75)] });
+    // la aorta ascendente roza la vena cava superior y asomaba por dentro de su boca: se aparta lo justo del eje de la cava
+    { const p = H.geo.aorta.attributes.position, cx = -.82, cz = -.14, R = .268; for (let i = 0; i < p.count; i++) { const y = p.getY(i), dx = p.getX(i) - cx, dz = p.getZ(i) - cz, q = Math.hypot(dx, dz); if (y < 1.1 || y > 1.9 || q >= R || q < .1) continue; const k = 1 + (R / q - 1) * smooth(1.1, 1.3, y); p.setXYZ(i, cx + dx * k, y, cz + dz * k); } p.needsUpdate = true; }
     const add = (geo, color, real, { clipped, ...mo } = {}, inner = '#4a1418') => { if (geo.attributes.color) mo.vertexColors = true; const clip = clipped ? [] : [cut]; const m = new THREE.Mesh(geo, realMat(real, { ...mo, side: THREE.FrontSide, clippingPlanes: clip, clipShadows: true })); m.castShadow = m.receiveShadow = true; heart.add(m);
       const cav = new THREE.Mesh(geo, realMat(real, { color: inner, roughness: .82, clearcoat: 0, sheen: 0, side: THREE.BackSide, clippingPlanes: clip, vertexColors: !!mo.vertexColors })); heart.add(cav); return m; }; // por dentro: cavidad mate y en sombra
     add(H.geo.wall, '#ff5a6e', 'muscle', { roughness: .5, clearcoat: .25, clearcoatRoughness: .4 }); add(H.geo.coronary, '#ff3b5c', 'artery', { color: '#a0202c' });

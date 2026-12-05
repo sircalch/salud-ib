@@ -1,5 +1,5 @@
 // Demo: El corazón eléctrico / The electric heart — modelo anatómico real (BodyParts3D)
-import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, cutStumps, sinkPulmRoot, holoMesh, pulseMat, glowMat, pointsMat, gridFloor, sweepTrace, loadPack, xray, BP3D_CREDIT, clamp, smooth, lang } from '../core.js';
+import { createDemo, THREE, removeInternalCaps, bridgeSeam, cleanCutVessel, cutStumps, PULM_ENDS, sinkPulmRoot, holoMesh, pulseMat, glowMat, pointsMat, gridFloor, sweepTrace, loadPack, xray, BP3D_CREDIT, clamp, smooth, lang } from '../core.js';
 
 const C = { vent: '#ff5a6e', elec: '#ffe66d', pulm: '#6f8bff', aorta: '#ff3b5c' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -129,7 +129,7 @@ createDemo({
     add(G.cardiacVeins, C.pulm, 'vein', { color: '#4b4f8a' }, .05);
     // vasos grandes: terminan en cortes limpios (borde de pared y luz oscura), antes de llegar al piso y sin extremos borrosos
     const big = (geo, col, kind) => { const m = holoMesh(geo, kind === 'artery' ? C.aorta : C.pulm, { real: kind, realOpts: { color: col, vertexColors: true }, noHolo: true, ghost: .3, shadow: true }); heart.add(m); m.userData.real.material.side = THREE.DoubleSide; /* por dentro del vaso se ve pared, no un hueco */ return m; }; // sin holograma: en rayos X se ve el propio tejido translúcido
-    cleanCutVessel(G.pulmArtery); cleanCutVessel(G.pulmVeins); G.pulmArtery = cutStumps(sinkPulmRoot(G.pulmArtery), { from: .9, len: 1.2, prune: true }); G.pulmVeins = cutStumps(G.pulmVeins, { from: .9, len: .93, prune: true });
+    cleanCutVessel(G.pulmArtery); cleanCutVessel(G.pulmVeins); G.pulmArtery = cutStumps(sinkPulmRoot(G.pulmArtery), { from: .9, len: 1.2, ends: PULM_ENDS, prune: true }); G.pulmVeins = cutStumps(G.pulmVeins, { from: .9, len: .93, prune: true });
     G.svc = cutStumps(G.svc, { planes: [new THREE.Plane(V(0, -1, 0), 1.76)] }); for (const k of ['aorta', 'ivc']) G[k] = cutStumps(G[k], { planes: [new THREE.Plane(V(0, 1, 0), 1.75)] });
     big(G.aorta, '#88363b', 'artery'); big(G.pulmArtery, '#3d4670', 'vein'); big(G.pulmVeins, '#7d3238', 'artery'); big(G.svc, '#363c64', 'vein'); big(G.ivc, '#363c64', 'vein');
     add(G.valves, '#ffe3c4', 'cartilage', { color: '#9a6a60' }, .12);

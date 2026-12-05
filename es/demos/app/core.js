@@ -450,17 +450,20 @@ export function pruneFloating(geo, { center = [0, .3, 0], r1 = 2, core = 1, plan
 // boca abierta se remata con el borde de la pared y una luz oscura, en vez de disolverse (que dejaba ver el interior como una solapa).
 // Devuelve una geometría nueva con colores por vértice (usar material.vertexColors = true).
 // Prolonga hacia abajo la raíz del tronco pulmonar para que entre en la pared y no quede una rendija sobre la válvula.
+// Punta de una rama pulmonar que el corte a lo largo dejaba aplanada como una lámina: se recorta un poco antes.
+export const PULM_ENDS = [{ p: [.76, .76, -1.22], n: [-.22, -.88, -.42], r: .55 }];
 export function sinkPulmRoot(geo, drop = .2) {
   const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (x > -.4 && x < 1.1 && z > -.2 && z < 1 && y > .35 && y < 1.2) p.setY(i, y - drop * smooth(1.2, .85, y)); }
   p.needsUpdate = true; geo.computeBoundingBox(); geo.computeBoundingSphere(); return geo;
 }
-export function cutStumps(geo, { center = [0, .3, 0], from = .8, len = 0, planes = [], prune = false, core = 1, openRim = .2 } = {}) {
+export function cutStumps(geo, { center = [0, .3, 0], from = .8, len = 0, planes = [], ends = [], prune = false, core = 1, openRim = .2 } = {}) {
   if (!geo.attributes.normal) geo.computeVertexNormals();
   const names = ['position', 'normal', 'uv'].filter((k) => geo.attributes[k]), size = names.map((k) => geo.attributes[k].itemSize), data = names.map((k) => Array.from(geo.attributes[k].array));
   const P = data[0], C = new THREE.Vector3(...center); let nv = geo.attributes.position.count, idx = Array.from(geo.index.array);
   if (len) { names.push('geod'); size.push(1); data.push(alongVessel(geo, C, from)); } // cortar a lo largo del vaso deja bocas redondas (una esfera dejaría canales abiertos en las ramas que la rozan)
   const G = len ? data[data.length - 1] : null;
-  const surfaces = [...(len ? [(i) => len - G[i]] : []), ...planes.map((pl) => (i) => pl.normal.x * P[i * 3] + pl.normal.y * P[i * 3 + 1] + pl.normal.z * P[i * 3 + 2] + pl.constant)];
+  const surfaces = [...(len ? [(i) => len - G[i]] : []), ...planes.map((pl) => (i) => pl.normal.x * P[i * 3] + pl.normal.y * P[i * 3 + 1] + pl.normal.z * P[i * 3 + 2] + pl.constant),
+    ...ends.map(({ p, n, r }) => (i) => { const dx = P[i * 3] - p[0], dy = P[i * 3 + 1] - p[1], dz = P[i * 3 + 2] - p[2]; return dx * dx + dy * dy + dz * dz < r * r ? -(dx * n[0] + dy * n[1] + dz * n[2]) / Math.hypot(...n) : 1; })]; // ends: recorte local de la punta de una rama (solo dentro de la esfera)
   const clip = (sd) => {
     const out = [], made = new Map();
     const cross = (a, b) => { if (a > b) [a, b] = [b, a]; const key = a + '_' + b; let v = made.get(key); if (v !== undefined) return v; v = nv++; made.set(key, v); const da = sd(a), t = da / (da - sd(b)); names.forEach((_, j) => { for (let c = 0; c < size[j]; c++) data[j].push(data[j][a * size[j] + c] * (1 - t) + data[j][b * size[j] + c] * t); }); return v; };
