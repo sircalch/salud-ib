@@ -76,7 +76,7 @@ createDemo({
     const thigh = new THREE.Group(), shank = new THREE.Group(), pivotT = new THREE.Group(), pivotS = new THREE.Group();
     pivotT.position.copy(K); pivotS.position.copy(K); leg.add(pivotT, pivotS); pivotT.add(thigh); pivotS.add(shank);
     thigh.position.copy(K).negate(); shank.position.copy(K).negate();
-    const mk = (parent, geo, color, real, ghost, opts) => { const m = holoMesh(geo, color, { real, realOpts: opts, ghost, opacity: .015, rim: .45, intensity: .75, edges: false }); parent.add(m); return m; };
+    const mk = (parent, geo, color, real, ghost, opts) => { const m = holoMesh(geo, color, { real, realOpts: opts, ghost, opacity: .008, rim: .3, intensity: .6, edges: false }); parent.add(m); return m; };
     const bones = [mk(thigh, G.femur, C.bone, 'bone', .9)];
     const muscles = ['rectus', 'vlat', 'vmed', 'vint'].map((k) => mk(thigh, G[k], C.mus, 'muscle', .08));
     bones.push(mk(shank, G.tibia, C.bone, 'bone', .9), mk(shank, G.fibula, C.bone, 'bone', .9)); const tibA = mk(shank, G.tibAnt, C.mus, 'muscle', .08);
@@ -99,10 +99,16 @@ createDemo({
     const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
     const seam = seamPairs(SK.geo.thigh, SK.geo.shank, .004);
     let lastQ = '';
+    const yTub = tuberosity.y, patD = V(0, 0, 0);
     c.state.skinDeform = (qT, qS, qP) => { const qk = `${qT.x.toFixed(5)},${qT.y.toFixed(5)},${qT.z.toFixed(5)},${qS.x.toFixed(5)},${qS.y.toFixed(5)},${qS.z.toFixed(5)}`; if (qk === lastQ) return; lastQ = qk; for (const D of skinD) { const a = D.pa.array, b = D.b; for (let i = 0; i < D.w.length; i++) {
       va.set(b[i * 3] - K.x, b[i * 3 + 1] - K.y, b[i * 3 + 2] - K.z); vb.copy(va); va.applyQuaternion(qT); vb.applyQuaternion(qS); const w = D.w[i];
-      let wt = w, ws = 1 - w, wp = 0; if (D.q) { wt = D.q[i * 3]; ws = D.q[i * 3 + 1]; wp = D.q[i * 3 + 2]; va.set(b[i * 3] - K.x, b[i * 3 + 1] - K.y, b[i * 3 + 2] - K.z); vc.copy(va).applyQuaternion(qP); va.applyQuaternion(qT); }
-      a[i * 3] = K.x + va.x * wt + vb.x * ws + (wp ? vc.x * wp : 0); a[i * 3 + 1] = K.y + va.y * wt + vb.y * ws + (wp ? vc.y * wp : 0); a[i * 3 + 2] = K.z + va.z * wt + vb.z * ws + (wp ? vc.z * wp : 0); } D.pa.needsUpdate = true; }
+      vc.set(0, 0, 0); let wt = w, ws = 1 - w, wp = 0; if (D.q) { wt = D.q[i * 3]; ws = D.q[i * 3 + 1]; wp = D.q[i * 3 + 2]; va.set(b[i * 3] - K.x, b[i * 3 + 1] - K.y, b[i * 3 + 2] - K.z); vc.copy(va).applyQuaternion(qP); va.applyQuaternion(qT); }
+      if (wp) vc.add(patD);
+      let nx = va.x * wt + vb.x * ws + vc.x * wp, ny = va.y * wt + vb.y * ws + vc.y * wp, nz = va.z * wt + vb.z * ws + vc.z * wp;
+      if (D.q && b[i * 3 + 1] < D.yl && b[i * 3 + 1] > yTub) { // por debajo de la rótula: tendón recto entre su polo inferior y la tuberosidad tibial (sin arcos al flexionar)
+        const k = (D.yl - b[i * 3 + 1]) / (D.yl - yTub); va.set(b[i * 3] - K.x, D.yl - K.y, b[i * 3 + 2] - K.z).applyQuaternion(qP).add(patD); vb.set(b[i * 3] - K.x, yTub - K.y, b[i * 3 + 2] - K.z).applyQuaternion(qS);
+        nx = va.x + (vb.x - va.x) * k; ny = va.y + (vb.y - va.y) * k; nz = va.z + (vb.z - va.z) * k; }
+      a[i * 3] = K.x + nx; a[i * 3 + 1] = K.y + ny; a[i * 3 + 2] = K.z + nz; } D.pa.needsUpdate = true; }
       SK.geo.thigh.computeVertexNormals(); SK.geo.shank.computeVertexNormals(); shortsG?.computeVertexNormals(); for (const D of skinD) D.geo?.computeVertexNormals(); fixSeam(seam); };
     // short deportivo y corte limpio arriba: la piel del modelo termina irregular en la pelvis
     let shortsG = null;
@@ -144,11 +150,16 @@ createDemo({
     // los músculos que cruzan la rodilla se doblan con la misma mezcla que la piel: rígidos, sus puntas salían por delante al flexionar
     for (const m of allMuscles()) { leg.add(m); const geo = m.userData.real.geometry, pa = geo.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]);
       const D = { pa, b, w, geo }; skinD.push(D);
-      if (muscles.includes(m)) { const patY = G.patella.boundingSphere.center.y; D.q = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) D.q.set(quadWeights(b[i * 3 + 1], patY, w[i]), i * 3); quadTendon(m.userData.real.material, geo, patY); } }
+      if (muscles.includes(m)) { const patY = G.patella.boundingSphere.center.y; D.yl = patY - .04; D.q = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) D.q.set(quadWeights(b[i * 3 + 1], patY, w[i]), i * 3); quadTendon(m.userData.real.material, geo, patY); } }
     c.state.applyLayer = () => { const L = S.layer, xr = xray.k > .05; skins.forEach((m) => (m.visible = L === 'skin')); allMuscles().forEach((m) => (m.visible = L === 'muscle' || (L === 'skin' && xr))); bones.forEach((m) => (m.visible = L !== 'skin' || xr)); };
     c.state.applyLayer();
     const patGroup = new THREE.Group(), pivotP = new THREE.Group(); pivotP.position.copy(K); leg.add(pivotP); pivotP.add(patGroup); patGroup.position.copy(K).negate();
     const patella = mk(patGroup, G.patella, C.bone, 'bone', .9); bones.push(patella);
+    // la rótula desliza sobre el fémur: a cada ángulo su distancia a la articulación sigue el contorno real de los cóndilos (nunca queda flotando)
+    const patArm = (() => { const dir = patC.clone().sub(K), fa = G.femur.attributes.position, X = new THREE.Vector3(1, 0, 0), u = V(0, 0, 0), p = V(0, 0, 0);
+      const reach = (deg) => { const th = deg * Math.PI / 180; u.copy(dir).applyAxisAngle(X, -th * .1).applyAxisAngle(X, th / 2).normalize(); let m = 0; for (let i = 0; i < fa.count; i++) { p.fromBufferAttribute(fa, i).sub(K); const t = p.dot(u); if (t > m && p.addScaledVector(u, -t).lengthSq() < .0049) m = t; } return m; };
+      const raw = Array.from({ length: 25 }, (_, i) => reach(i * 5)), sm = raw.map((_, i) => (raw[Math.max(0, i - 1)] + 2 * raw[i] + raw[Math.min(24, i + 1)]) / 4), L = dir.length();
+      return { dir: dir.normalize(), shift: (deg) => { const x = clamp(deg / 5, 0, 23.999), i = Math.floor(x), v = lerp(sm[i], sm[i + 1], x - i); return clamp(v - sm[0], -L * .45, L * .12); } }; })();
     // en la vista de piel con rayos X, músculos y hueso se cortan a la altura del short (no asoman por arriba)
     const topPlane = new THREE.Plane(V(0, -1, 0), 999);
     for (const root of [thigh, skins[0], ...allMuscles()]) root.traverse((o) => { for (const m of [].concat(o.material || [])) m.clippingPlanes = [topPlane]; });
@@ -191,7 +202,7 @@ createDemo({
       if (angSlider && c.chapter() === 2) S.target = +angSlider.input.value;
       S.theta = lerp(S.theta, S.target, 1 - Math.exp(-rdt * (S.holding ? 2.2 : 3)));
       const th = S.theta * Math.PI / 180;
-      pivotT.quaternion.setFromAxisAngle(ax, -th / 2); pivotS.quaternion.setFromAxisAngle(ax, th / 2); pivotP.quaternion.setFromAxisAngle(ax, -th * .1); c.state.skinDeform?.(pivotT.quaternion, pivotS.quaternion, pivotP.quaternion); if (S.layer === 'skin') c.state.applyLayer(); pivotP.quaternion.setFromAxisAngle(ax, -th * .1);
+      pivotT.quaternion.setFromAxisAngle(ax, -th / 2); pivotS.quaternion.setFromAxisAngle(ax, th / 2); pivotP.quaternion.setFromAxisAngle(ax, -th * .1); patD.copy(patArm.dir).applyQuaternion(pivotP.quaternion).multiplyScalar(patArm.shift(S.theta)); pivotP.position.copy(K).add(patD); c.state.skinDeform?.(pivotT.quaternion, pivotS.quaternion, pivotP.quaternion); if (S.layer === 'skin') c.state.applyLayer(); pivotP.quaternion.setFromAxisAngle(ax, -th * .1);
             leg.updateMatrixWorld(true);
       if (S.layer === 'skin') topPlane.set(V(0, -1, 0), c.state.topY).applyMatrix4(thigh.matrixWorld); else topPlane.set(V(0, -1, 0), 999);
       const W = (obj, p) => leg.worldToLocal(obj.localToWorld(p.clone()));
@@ -202,7 +213,7 @@ createDemo({
       const qdir = qb.clone().sub(pc).normalize(); aQ.set(pc.clone().addScaledVector(qdir, .1), qdir, .2 + f.fq * sc);
       const pfdir = kL.clone().sub(pc).normalize(); aPF.set(pc.clone().addScaledVector(pfdir, -(.25 + f.pf * sc)), pfdir, .2 + f.pf * sc);
       const showF = c.chapter() >= 2 && c.chapter() <= 3; aBW.visible = aQ.visible = aPF.visible = showF;
-      muscles.forEach((m) => { const mat = m.userData.real.material; mat.emissive = mat.emissive || new THREE.Color(); mat.emissive.set('#ff3040'); mat.emissiveIntensity = clamp(f.fq / 8, 0, 1) * .35; m.userData.mat.uniforms.uBoost.value = clamp(f.fq / 8, 0, 1) * .6; });
+      muscles.forEach((m) => { const mat = m.userData.real.material; mat.emissive = mat.emissive || new THREE.Color(); mat.emissive.set('#ff3040'); mat.emissiveIntensity = clamp(f.fq / 8, 0, 1) * .22; m.userData.mat.uniforms.uBoost.value = clamp(f.fq / 8, 0, 1) * .2; });
       c.state.mA?.(Math.round(S.theta)); c.state.mQ?.(f.fq.toFixed(1)); c.state.mP?.(f.pf.toFixed(1));
       if (c.chapter() >= 2 && c.chapter() <= 3) c.state.mP && document.querySelectorAll('.metric span')[2] && (document.querySelectorAll('.metric span')[2].title = `${Math.round(f.pf * S.kg * 9.81)} N`);
     });

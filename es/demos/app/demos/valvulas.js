@@ -95,7 +95,7 @@ createDemo({
       for (let i = 0; i < pa.count; i++) { t.fromBufferAttribute(pa, i); const d = t.distanceTo(v.ctr); if (d < .75 && t.y > v.ctr.y + .15) { up.add(t); n++; } }
       const axis = n ? up.divideScalar(n).sub(v.ctr).normalize() : V(0, 1, 0), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), axis);
       const vp = v.mesh.geometry.attributes.position, rs = []; for (let i = 0; i < vp.count; i++) { t.fromBufferAttribute(vp, i); rs.push(t.addScaledVector(axis, -t.dot(axis)).length()); } rs.sort((x, y) => x - y); const R = rs[Math.floor(rs.length * .97)] * 1.03;
-      const geo = new THREE.LatheGeometry([[.8, -.27], [.93, -.21], [1.03, -.1], [1.06, .02], [1.01, .14], [.93, .27], [.9, .38]].map(([k, y]) => new THREE.Vector2(k * R, y)), 48);
+      const geo = new THREE.LatheGeometry([[.8, -.27], [.93, -.21], [1.03, -.1], [1.06, .02], [1.0, .13], [.88, .22], [.78, .27]].map(([k, y]) => new THREE.Vector2(k * R, y)), 48);
       for (const [side, col, ro] of [[THREE.FrontSide, '#b0827f', .6], [THREE.BackSide, '#8a5654', .82]]) { const m = new THREE.Mesh(geo, realMat('vein', { color: col, roughness: ro, side, clippingPlanes: [cut], clipShadows: true })); m.position.copy(v.ctr); m.quaternion.copy(q); m.castShadow = m.receiveShadow = true; heart.add(m); }
       // la raíz aórtica, vecina por detrás, no debe asomar dentro de la raíz pulmonar
       pulmRoot = { c: v.ctr, a: axis, r: R * .98 }; }

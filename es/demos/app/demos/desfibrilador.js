@@ -211,17 +211,26 @@ createDemo({
       const plug = new THREE.Mesh(new THREE.CylinderGeometry(.036, .046, .04, 28), cableMat); plug.position.copy(pd.plugPos).addScaledVector(nr, .016); plug.quaternion.setFromUnitVectors(V(0, 1, 0), nr); plug.castShadow = true; pd.grp.add(plug); pd.plugPos.addScaledVector(nr, .03); }
     const packPos = V(-2.0, .06, 2.1);
     const neck = V(0, 0, 0).fromBufferAttribute(sp, surfPick(L(0, 0, 1428).y, V(0, 0, 1))); // frente del cuello
-    const updCables = () => { const s0 = socket.getWorldPosition(V(0, 0, 0));
+    // un solo tronco sale del aparato, va por el piso y se separa en los dos cables junto al paciente
+    const trunk = new THREE.Mesh(new THREE.BufferGeometry(), cableMat); trunk.castShadow = true; scene.add(trunk);
+    const splitter = new THREE.Mesh(new THREE.CapsuleGeometry(.047, .11, 6, 18), cableMat); splitter.castShadow = true; scene.add(splitter);
+    const updCables = () => { const s0 = socket.getWorldPosition(V(0, 0, 0)), out = V(1, 0, 0).applyQuaternion(aed.getWorldQuaternion(new THREE.Quaternion()));
       const ends = [padR, padL].map((pd) => pd.grp.localToWorld(pd.plugPos.clone()));
-      // los cables van por el piso hasta junto al paciente, suben y caen sobre cada parche por encima del tórax (sin atravesar el cuerpo)
-      const top = Math.max(ends[0].y, ends[1].y) + .17;
-      ends.forEach((end, i) => { const s1 = s0.clone().add(V(.15, 0, 0)), floor = s0.clone().lerp(end, .3); floor.y = .06 + i * .04; const rise = s0.clone().lerp(end, .58); rise.y = top * .7; const over = s0.clone().lerp(end, .82); over.y = top + i * .08;
-        const side = [.3, .38, .2]; floor.z += side[0]; rise.z += side[1]; over.z += side[2]; // rodean la cabeza por el lado del DEA: no cruzan la cara
-        let way = [s1, floor, rise, over, end.clone().add(V(0, .07, 0)), end];
+      const nk = pt.localToWorld(neck.clone()), J = V(s0.x + .72, .05, nk.z + 1.02);
+      const s1 = s0.clone().addScaledVector(out, .2), low = s1.clone().lerp(J, .45); low.y = .045;
+      const dirJ = J.clone().sub(low).setY(0).normalize();
+      trunk.geometry.dispose(); trunk.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([s0, s1, low, J], false, 'centripetal'), 70, .032, 10);
+      splitter.position.copy(J); splitter.quaternion.setFromUnitVectors(V(0, 1, 0), dirJ);
+      // cada cable sube junto al paciente y cae sobre su parche por encima del tórax (sin atravesar el cuerpo ni cruzar la cara)
+      const top = Math.max(ends[0].y, ends[1].y) + .17, J1 = J.clone().addScaledVector(dirJ, .08);
+      ends.forEach((end, i) => { const lead = J1.clone().addScaledVector(dirJ, .22); lead.y = .07;
+        const rise = J1.clone().lerp(end, .45); rise.y = top * .66; rise.z += .34; const over = J1.clone().lerp(end, .76); over.y = top; over.z += .24;
+        let way = [J1, lead, rise, over, end.clone().add(V(0, .07, 0)), end];
         if (i) { // el cable izquierdo cruza por el cuello, por arriba del parche derecho sin taparlo
           const beside = pt.localToWorld(neck.clone().add(V(-125 * SC, 0, -15 * SC))), crest = pt.localToWorld(neck.clone().add(V(0, 0, 26 * SC)));
-          way = [s1, s0.clone().lerp(beside, .5).setY(.06), beside, crest, end.clone().lerp(crest, .35).add(V(0, .1, 0)), end]; }
-        cables[i].geometry.dispose(); cables[i].geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(way, false, 'centripetal'), 90, .024, 8); }); };
+          lead.z -= .07; const up = lead.clone().lerp(beside, .5); up.y = beside.y * .55;
+          way = [J1, lead, up, beside, crest, end.clone().lerp(crest, .35).add(V(0, .1, 0)), end]; }
+        cables[i].geometry.dispose(); cables[i].geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(way, false, 'centripetal'), 110, .021, 8); }); };
     // ---- trayectoria de la corriente (rayos X) ----
     const cur = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([PR.p.clone().addScaledVector(PR.n, -10 * SC), hc.clone().add(V(-14 * SC, 14 * SC, 7 * SC)), hc.clone(), hc.clone().add(V(28 * SC, -17 * SC, -7 * SC)), PLft.p.clone().addScaledVector(PLft.n, -10 * SC)]), 80, 7 * SC, 12), glowMat('#7fd3ff', 0));
     pt.add(cur); const curMat = cur.material;

@@ -204,7 +204,7 @@ createDemo({
       if (k[0] === 'V') { // precordiales: pasan por encima del tórax y bajan por el costado, sin atravesar el cuerpo
         const top = Math.max(...['V1', 'V2', 'V3', 'V4', 'V5', 'V6'].map((n) => elec[n].tip().y)) + .22 + .025 * +k[1], over = a.clone().lerp(b, .3).setY(top), side = a.clone().lerp(b, .68).setY(top * .72);
         path = [a, a.clone().add(V(0, .16, 0)), over, side, b];
-        if (hug[k]) { const h = hug[k]; path = [a, ...h, over.clone().lerp(h[h.length - 1], .35).setY(top), over, side, b]; } } // electrodos del costado: el cable sigue la piel hacia el frente, entre el tórax y el brazo
+        if (hug[k]) { const h = hug[k]; path = [a, ...h, h[h.length - 1].clone().lerp(side, .45).setY(top), side, b]; } } // electrodos del costado: el cable sigue la piel hacia el frente, entre el tórax y el brazo
       m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'centripetal'), 150, .011, 10); };
     // ---- triángulo de Einthoven y vector cardiaco ----
     const triMat = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: .9, depthTest: false, toneMapped: false }); const tri = new THREE.Group(); scene.add(tri); // lados gruesos y siempre visibles: una línea fina se perdía tras el cuerpo y parecían rayas sueltas
