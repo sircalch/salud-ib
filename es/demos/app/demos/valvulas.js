@@ -83,7 +83,7 @@ createDemo({
       const cav = new THREE.Mesh(geo, realMat(real, { color: inner, roughness: .82, clearcoat: 0, sheen: 0, side: THREE.BackSide, clippingPlanes: clip, vertexColors: !!mo.vertexColors })); heart.add(cav); return m; }; // por dentro: cavidad mate y en sombra
     add(H.geo.wall, '#ff5a6e', 'muscle', { roughness: .5, clearcoat: .25, clearcoatRoughness: .4 }); add(H.geo.coronary, '#ff3b5c', 'artery', { color: '#a0202c' });
     add(H.geo.aorta, '#ff3b5c', 'artery', { color: '#c4978c' }, '#7a4a46'); add(H.geo.pulmArtery, '#6f8bff', 'vein', { color: '#b0827f', clipped: true }, '#6e4442');
-    add(H.geo.pulmVeins, '#ff3b5c', 'vein', { color: '#9c5a5e', clipped: true }); add(H.geo.svc, '#6f8bff', 'vein', { color: '#6d5a78' }); add(H.geo.ivc, '#6f8bff', 'vein', { color: '#6d5a78' });
+    add(H.geo.pulmVeins, '#ff3b5c', 'vein', { color: '#9c5a5e', clipped: true }); add(H.geo.svc, '#6f8bff', 'vein', { color: '#7d5266' }); add(H.geo.ivc, '#6f8bff', 'vein', { color: '#7d5266' });
     // válvulas reales + aórtica reconstruida
     const valveMat = (col) => realMat('cartilage', { color: col, roughness: .62, clearcoat: .15, side: THREE.DoubleSide, emissive: col, emissiveIntensity: .0 });
     const valves = {};
