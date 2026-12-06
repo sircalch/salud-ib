@@ -89,7 +89,7 @@ createDemo({
     torso.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(skin.userData.real, true); torso.position.y = -bb.min.y + .12; torso.updateMatrixWorld(true);
     // cama, colchón, barandal y almohada
     const matt = new THREE.Mesh(new THREE.BoxGeometry(14, 1.0, 5.6), new THREE.MeshPhysicalMaterial({ color: '#9fadb8', roughness: .92, sheen: .25, sheenColor: new THREE.Color('#d5dde3') })); matt.position.set(.6, -.38, 0); matt.receiveShadow = true; scene.add(matt);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(14.4, .3, 6.0), realMat('metal', { color: '#8b939c', roughness: .4 })); frame.position.set(.6, -1.05, 0); scene.add(frame);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(14.4, .3, 6.0), realMat('metal', { color: '#8b939c', roughness: .68 })); frame.position.set(.6, -1.05, 0); scene.add(frame);
     for (const x of [-6.2, 7.4]) for (const z of [-2.6, 2.6]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 3.4, 12), realMat('metal', { color: '#9aa2ab' })); leg.position.set(x, -2.8, z); scene.add(leg); }
     { // barandal tubular anclado al bastidor: pasamanos redondeado, travesaño y postes (nada flota)
       const steel = realMat('metal', { color: '#c3cbd2', roughness: .32 }), z = -2.98, x0 = -.35, x1 = 5.15, yT = 1.0, v = (x, y) => new THREE.Vector3(x, y, z);
@@ -130,7 +130,7 @@ createDemo({
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .08, 24), realMat('plasticTint', { color: '#3b82f6' })); knob.rotation.x = Math.PI / 2; knob.position.set(.85, .78, .3); vent.add(knob);
     const humid = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .5, 24), realMat('glass', { color: '#dff2ff', transmission: .7, roughness: .1 })); humid.position.set(-.75, .15, .25); vent.add(humid);
     // herrajes: columna hasta la carcasa, soporte del humidificador, boquillas, asa y panel trasero
-    { const metal = realMat('metal'), dark = realMat('plasticDark', { color: '#2a313a' }), shell = realMat('plastic', { color: '#9aa3ad' });
+    { const metal = realMat('metal', { roughness: .62 }), dark = realMat('plasticDark', { color: '#2a313a' }), shell = realMat('plastic', { color: '#9aa3ad' });
       const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; vent.add(o); return o; };
       add(new THREE.CylinderGeometry(.065, .065, .34, 20), metal, 0, .43, 0);
       add(new THREE.CylinderGeometry(.24, .27, .09, 32), dark, 0, .535, 0);
