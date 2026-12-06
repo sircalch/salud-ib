@@ -150,7 +150,7 @@ createDemo({
     // los músculos que cruzan la rodilla se doblan con la misma mezcla que la piel: rígidos, sus puntas salían por delante al flexionar
     for (const m of allMuscles()) { leg.add(m); const geo = m.userData.real.geometry, pa = geo.attributes.position, b = Float32Array.from(pa.array), w = new Float32Array(pa.count); for (let i = 0; i < pa.count; i++) w[i] = kw(b[i * 3 + 1], b[i * 3 + 2]);
       const D = { pa, b, w, geo }; skinD.push(D);
-      if (muscles.includes(m)) { const patY = G.patella.boundingSphere.center.y; D.yl = patY - .04; D.q = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) D.q.set(quadWeights(b[i * 3 + 1], patY, w[i]), i * 3); quadTendon(m.userData.real.material, geo, patY); } }
+      if (muscles.includes(m)) { const patY = G.patella.boundingSphere.center.y; D.yl = patY - .04; D.q = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) D.q.set(quadWeights(b[i * 3 + 1], patY, w[i]), i * 3); quadTendon(m.userData.real.material, geo, patY); geo.setAttribute('aBy', new THREE.Float32BufferAttribute(Float32Array.from({ length: pa.count }, (_, i) => b[i * 3 + 1]), 1)); addBandCut(m.userData.real.material, -99, D.yl); /* bajo la rótula solo queda el tendón rotuliano propio: sin hilachas del modelo muscular */ } }
     c.state.applyLayer = () => { const L = S.layer, xr = xray.k > .05; skins.forEach((m) => (m.visible = L === 'skin')); allMuscles().forEach((m) => (m.visible = L === 'muscle' || (L === 'skin' && xr))); bones.forEach((m) => (m.visible = L !== 'skin' || xr)); };
     c.state.applyLayer();
     const patGroup = new THREE.Group(), pivotP = new THREE.Group(); pivotP.position.copy(K); leg.add(pivotP); pivotP.add(patGroup); patGroup.position.copy(K).negate();
@@ -171,14 +171,17 @@ createDemo({
     const rb = G.rectus.boundingBox, rH = rb.max.y - rb.min.y;
     const quadBottom = avg(pts(G.rectus, (p) => p.y > patC.y + .25 && p.y < patC.y + .45));
     const tendonMat = realMat('tendon');
-    const tendon = (rTop, rBot) => { // banda ovalada que se afina y se funde en los extremos (sin tapas planas)
+    const tendon = (rTop, rBot, waist = 0) => { // banda ovalada que se afina y se funde en los extremos (sin tapas planas)
       const NR = 28, NA = 28, pos = [], idx = [];
-      for (let i = 0; i <= NR; i++) { const t = i / NR, cap = Math.pow(Math.max(0, 1 - Math.pow(2 * t - 1, 6)), .5), r = (rBot + (rTop - rBot) * t) * cap, bow = Math.sin(Math.PI * t) * .012;
-        for (let j = 0; j < NA; j++) { const a2 = j / NA * Math.PI * 2; pos.push(Math.cos(a2) * r * 1.9, t - .5, Math.sin(a2) * r * .38 + bow); } }
-      for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a2 = i * NA + j, b2 = i * NA + (j + 1) % NA; idx.push(a2, b2, a2 + NA, b2, b2 + NA, a2 + NA); }
+      for (let i = 0; i <= NR; i++) { const t = i / NR, cap = Math.pow(Math.max(0, 1 - Math.pow(2 * t - 1, 6)), .5), r = (rBot + (rTop - rBot) * t) * cap * (1 - waist * Math.sin(Math.PI * t)), bow = Math.sin(Math.PI * t) * (.012 + waist * .05) - waist * .06 * Math.pow(Math.abs(2 * t - 1), 3);
+        for (let j = 0; j < NA; j++) { const a2 = j / NA * Math.PI * 2; const fib = 1 + .07 * Math.sin(a2 * 11); pos.push(Math.cos(a2) * r * 1.7 * fib, t - .5, Math.sin(a2) * r * .5 * fib + bow); } }
+      for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a2 = i * NA + j, b2 = i * NA + (j + 1) % NA; idx.push(a2, a2 + NA, b2, b2, a2 + NA, b2 + NA); /* caras hacia fuera */ }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, tendonMat); m.castShadow = true; leg.add(m); return m; };
-    const qt = tendon(.048, .032), pt = tendon(.03, .036);
+    const qt = tendon(.048, .03), pt = tendon(.032, .054, .2);
+    /* tendón rotuliano: ancho en la rótula, afinado hacia la tibia, extremos hundidos en el hueso y fibras a lo largo */
+    { const p = pt.geometry.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const j = i % 28, a2 = j / 28 * Math.PI * 2, t = p.getY(i) + .5, k = 1 - .13 * Math.max(0, Math.sin(a2 * 9 + Math.sin(t * 5) * .8)) - .1 * Math.pow(Math.abs(2 * t - 1), 4); col.set([k, k * .985, k * .96], i * 3); }
+      pt.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3)); pt.material = tendonMat.clone(); pt.material.vertexColors = true; }
     // el tendón del cuádriceps se disuelve hacia arriba, donde se vuelve músculo: sin él no queda una placa cortada en el aire
     { const p = qt.geometry.attributes.position, col = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) col.set([1, 1, 1, smooth(.04, .6, p.getY(i) + .5)], i * 4);
       qt.geometry.setAttribute('color', new THREE.BufferAttribute(col, 4)); qt.material = tendonMat.clone(); qt.material.vertexColors = true; qt.material.transparent = true; qt.castShadow = false; }
@@ -207,7 +210,7 @@ createDemo({
       if (S.layer === 'skin') topPlane.set(V(0, -1, 0), c.state.topY).applyMatrix4(thigh.matrixWorld); else topPlane.set(V(0, -1, 0), 999);
       const W = (obj, p) => leg.worldToLocal(obj.localToWorld(p.clone()));
       const pc = W(patGroup, patC), qb = W(thigh, quadBottom), tub = W(shank, tuberosity), kL = K.clone(), hipL = W(thigh, hip);
-      { const pTop = pc.clone().add(V(0, patR * .35, patR * .25)); place(qt, qb.clone().add(qb.clone().sub(pTop).multiplyScalar(.35)), pTop); } place(pt, pc.clone().add(V(0, -patR * .6, 0)), tub);
+      { const pTop = pc.clone().add(V(0, patR * .35, patR * .25)); place(qt, qb.clone().add(qb.clone().sub(pTop).multiplyScalar(.35)), pTop); } place(pt, pc.clone().add(V(0, -patR * .2, patR * .3)), tub.clone().add(V(0, -.085, -.01))); qt.visible = !muscles[0].visible || xray.k > .05; /* con el músculo opaco su propio tendón ya llega a la rótula */
       const f = forces(S.theta), sc = .13;
       aBW.set(V(hipL.x - .45, hipL.y + .1, hipL.z), V(0, -1, 0), .55 + 0 * sc);
       const qdir = qb.clone().sub(pc).normalize(); aQ.set(pc.clone().addScaledVector(qdir, .1), qdir, .2 + f.fq * sc);
