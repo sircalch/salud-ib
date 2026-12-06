@@ -1,5 +1,5 @@
 // Demo: La luz que mide el oxígeno / The light that measures oxygen
-import { createDemo, THREE, fitSleeve, holoMesh, holoMat, glowMat, pointsMat, gridFloor, sweepTrace, drawGrid, realMat, loadPack, subdivideSmooth, taubinSmooth, xray, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, fitSleeve, holoMesh, holoMat, glowMat, pointsMat, gridFloor, sweepTrace, drawGrid, realMat, loadPack, subdivideSmooth, taubinSmooth, xray, xrayShell, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
 
 const C = { skin: '#ffb38a', dev: '#8fe3ff', red: '#ff2d55', ir: '#b26bff', det: '#7df9ff', art: '#ff3b4e', vein: '#5b6cff', bone: '#ffe9c7' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -54,7 +54,7 @@ const QUIZ = [
 
 createDemo({
   title: { es: 'La luz que mide el oxígeno', en: 'The light that measures oxygen' }, accent: '#ff4d6d', bg: '#06070b', bgTop: '#1d2330', fog: .045, exposure: .95,
-  camera: chapters[0].cam, thumb: { pos: [3.4, 2.0, -3.9], target: [-.1, -.25, .4], chapter: 0 }, bloom: { strength: .7, radius: .5, threshold: .2 }, credit: BP3D_CREDIT, sources: { es: 'Calibración empírica aproximada SpO₂ ≈ 110 − 25·R y coeficientes de absorción didácticos.', en: 'Approximate empirical calibration SpO₂ ≈ 110 − 25·R and teaching absorption coefficients.' }, chapters,
+  camera: chapters[0].cam, thumb: { pos: [3.4, 2.0, -3.9], target: [-.1, -.25, .4], chapter: 0 }, bloom: { strength: .55, radius: .4, threshold: .7 }, credit: BP3D_CREDIT, sources: { es: 'Calibración empírica aproximada SpO₂ ≈ 110 − 25·R y coeficientes de absorción didácticos.', en: 'Approximate empirical calibration SpO₂ ≈ 110 − 25·R and teaching absorption coefficients.' }, chapters,
   action(ui, c, ci) {
     c.state.mEst = ui.metric({ es: 'SpO₂ estimada', en: 'estimated SpO₂' }, '%');
     c.state.mR = ui.metric({ es: 'razón R', en: 'ratio R' }, 'R');
@@ -106,8 +106,8 @@ createDemo({
     const hand = new THREE.Group(); hand.quaternion.copy(qRoll).multiply(qF); finger.add(hand);
     const bones = new THREE.Group(); hand.add(bones);
     for (const k of ['prox', 'mid', 'dist']) bones.add(holoMesh(FP.geo[k], C.bone, { real: 'bone', ghost: .9, opacity: .05, rim: .6, edges: false }));
-    const handSkin = holoMesh(AP.geo.arm, C.skin, { real: 'skin', realOpts: { side: THREE.DoubleSide }, ghost: .12, opacity: .006, rim: .3, power: 2.6, scan: .02, intensity: .6, edges: false });
-    hand.add(handSkin);
+    const handSkin = holoMesh(AP.geo.arm, C.skin, { real: 'skin', realOpts: { side: THREE.DoubleSide }, ghost: .28, noHolo: true, edges: false });
+    hand.add(handSkin); xrayShell(handSkin, c.onFrame);
     hand.updateMatrixWorld(true);
     const db = new THREE.Box3().setFromObject(bones.children[2]);
     hand.position.set(1.4 - db.max.x, .02 - (db.min.y + db.max.y) / 2, -(db.min.z + db.max.z) / 2);

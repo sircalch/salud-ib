@@ -1,5 +1,5 @@
 // Demo: Tomar la presión arterial / Taking blood pressure — brazo real (BodyParts3D), esfigmomanómetro aneroide y ruidos de Korotkoff
-import { createDemo, THREE, pillowGeo, pillowMat, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang, t } from '../core.js';
+import { createDemo, THREE, pillowGeo, pillowMat, holoMesh, gridFloor, loadPack, realMat, xray, xrayShell, BP3D_CREDIT, clamp, lerp, smooth, lang, t } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CEN = [-215, -85, 1050], SC = 1 / 90;
@@ -128,12 +128,13 @@ createDemo({
       const aL = cen(A.geo.hand).sub(cen(A.geo.humerus)).normalize(), upL = V(0, 0, 1).addScaledVector(aL, -aL.z).normalize(), thL = aL.clone().cross(upL);
       const mL = new THREE.Matrix4().makeBasis(aL, upL, thL), aW = V(1, 0, 0), upW = V(0, 1, 0), mW = new THREE.Matrix4().makeBasis(aW, upW, aW.clone().cross(upW));
       arm.quaternion.setFromRotationMatrix(mW.multiply(mL.transpose())); }
-    const add = (geo, kind, opts, ghost, color = '#ffb38a') => { const m = holoMesh(geo, color, { real: kind, realOpts: opts, ghost, opacity: .012, rim: .4, intensity: .6, edges: false }); arm.add(m); return m; };
-    const skin = add(BD.geo.skin, 'skin', { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, .05);
+    const add = (geo, kind, opts, ghost, color = '#ffb38a') => { const soft = kind === 'skin' ? { noHolo: true } : kind === 'muscle' ? { opacity: .006, rim: .22, intensity: .45, scan: .03 } : { opacity: .012, rim: .4, intensity: .6 }; /* piel y músculo en rayos X: velo tenue, sin la maraña de brillos */ const m = holoMesh(geo, color, { real: kind, realOpts: opts, ghost, ...soft, edges: false }); arm.add(m); return m; };
+    const skin = add(BD.geo.skin, 'skin', { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, .17);
     for (const k of ['humerus', 'radius', 'ulna']) add(A.geo[k], 'bone', {}, .55, '#ffe9c7');
     { const hb = add(A.geo.hand, 'bone', {}, .55, '#ffe9c7'); c.onFrame(() => { hb.visible = xray.k > .03; }); } // las puntas de las falanges asomaban por la piel de los dedos
     for (const k of ['biceps', 'brachialis', 'triceps', 'brachiorad']) add(A.geo[k], 'muscle', {}, .16, '#ff7a7a');
     const skinReal = skin.userData.real;
+    xrayShell(skin, c.onFrame); // rayos X: una sola capa exterior de piel
     // cama: el paciente descansa sobre ella
     arm.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(skinReal, true); arm.position.y = -bb.min.y - .02; arm.updateMatrixWorld(true);
     const bodyZ = arm.localToWorld(V(215 * SC, Y(1100), 0)).z;

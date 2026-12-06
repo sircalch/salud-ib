@@ -53,7 +53,7 @@ const QUIZ = [
 
 createDemo({
   title: { es: 'Dentro del ventilador', en: 'Inside the ventilator' }, accent: '#3b82f6', bg: '#05070b', bgTop: '#1b2230', fog: .025, floorY: -4.5,
-  camera: chapters[0].cam, bloom: { strength: .6, radius: .4, threshold: .45 }, credit: BP3D_CREDIT, sources: { es: 'Ecuación de movimiento del sistema respiratorio (modelo de un compartimento).', en: 'Equation of motion of the respiratory system (single-compartment model).' }, chapters, maxDist: 22,
+  camera: chapters[0].cam, bloom: { strength: .4, radius: .35, threshold: .85 }, credit: BP3D_CREDIT, sources: { es: 'Ecuación de movimiento del sistema respiratorio (modelo de un compartimento).', en: 'Equation of motion of the respiratory system (single-compartment model).' }, chapters, maxDist: 22,
   action(ui, c, ci) {
     c.state.mA = ui.metric({ es: 'pico / meseta', en: 'peak / plateau' }, 'cmH₂O'); c.state.mV = ui.metric({ es: 'vol. corriente', en: 'tidal volume' }, 'mL');
     if (ci === 1) ui.slider({ es: 'Volumen corriente', en: 'Tidal volume' }, { min: 250, max: 800, step: 10, value: S.Vt * 1000, fmt: (v) => v + ' mL' }, (v) => { S.Vt = v / 1000; });

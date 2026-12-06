@@ -236,6 +236,12 @@ export function holoMesh(geo, color, o = {}) {
   if (real) { let holoParts = [...g.children]; if (o.noHolo) { holoParts.forEach((h) => g.remove(h)); holoParts = []; } g.add(real); g.userData.real = real; xrayItems.push({ real, holoParts, ghost: o.ghost ?? .1, shadow: o.shadow !== false }); holoParts.forEach((h) => (h.visible = xrayOn)); }
   return g;
 }
+// Rayos X de piel con una sola capa: primero solo profundidad y luego la piel, así no se ve la maraña de superficies internas del modelo.
+// g: grupo de holoMesh (con noHolo); onFrame: ctx.onFrame de la demo. Los huesos y músculos (dibujados antes) siguen viéndose.
+export function xrayShell(g, onFrame) {
+  const real = g.userData.real, pre = new THREE.Mesh(real.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: real.material.side }));
+  pre.renderOrder = 5; real.renderOrder = 6; g.add(pre); onFrame(() => { pre.visible = xray.k > .05; }); return g;
+}
 // Manga de tela ajustada a la piel real: anillos del contorno de la piel a lo largo de un eje, con holgura y dobladillo.
 // geo: geometría de la piel; p0: punto del eje; dir: dirección del eje (hacia donde sigue la manga);
 // from/to: tramo a cubrir sobre el eje; extra: cuánto se prolonga después de «to» (tapa cortes del modelo).

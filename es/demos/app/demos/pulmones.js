@@ -102,7 +102,7 @@ function taperEnds(geo, curve, seg, rad, r) {
 
 createDemo({
   title: { es: 'Cómo respiras', en: 'How you breathe' }, accent: '#7dd3fc', bg: '#05070b', bgTop: '#1d2432', fog: .03, floorY: -3.0,
-  camera: chapters[0].cam, thumb: { pos: [2.2, .8, 7.6], target: [0, .2, 0], chapter: 0 }, credit: BP3D_CREDIT, sources: { es: 'Modelo de un compartimento: presión = volumen/distensibilidad + resistencia × flujo.', en: 'Single-compartment model: pressure = volume/compliance + resistance × flow.' }, bloom: { strength: .72, radius: .5, threshold: .2 }, maxDist: 20, chapters,
+  camera: chapters[0].cam, thumb: { pos: [2.2, .8, 7.6], target: [0, .2, 0], chapter: 0 }, credit: BP3D_CREDIT, sources: { es: 'Modelo de un compartimento: presión = volumen/distensibilidad + resistencia × flujo.', en: 'Single-compartment model: pressure = volume/compliance + resistance × flow.' }, bloom: { strength: .5, radius: .4, threshold: .7 }, maxDist: 20, chapters,
   action(ui, c, ci) {
     c.state.mV = ui.metric({ es: 'volumen', en: 'volume' }, 'mL'); c.state.mP = ui.metric({ es: 'presión alveolar', en: 'alveolar pressure' }, 'cmH₂O');
     if (ci === 1) ui.hold({ es: 'Mantén para inhalar', en: 'Hold to breathe in' }, (v) => { S.holding = v; c.sound.breath(v ? 1.6 : 1.9, v ? .05 : .03, v ? 650 : 420); });
