@@ -191,13 +191,25 @@ createDemo({
       const blanket = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: '#8497a8', roughness: 1, sheen: .3, sheenRoughness: .8, sheenColor: new THREE.Color('#b9c9d6'), side: THREE.DoubleSide })); blanket.castShadow = blanket.receiveShadow = true; scene.add(blanket);
       // borde doblado de la cobija
       const edge = []; for (let j = 0; j <= NZ; j++) edge.push(V(pos[j * 3] + .02, pos[j * 3 + 1] + .015, pos[j * 3 + 2])); // sigue la primera fila de la cobija: sin arco suelto sobre el vientre
-      const hem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge, false, 'centripetal'), 160, .045, 10), blanket.material); hem.castShadow = true; scene.add(hem); }
+      const hem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge, false, 'centripetal'), 160, .045, 10), blanket.material); hem.castShadow = true; scene.add(hem);
+      for (const e of [edge[0], edge[edge.length - 1]]) { const tip = new THREE.Mesh(new THREE.SphereGeometry(.045, 14, 10), blanket.material); tip.position.copy(e); scene.add(tip); } }
     // cánula periférica con alas y apósito transparente
     const can = new THREE.Group(); can.position.copy(target); scene.add(can);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.022, .03, .2, 20), realMat('plastic', { color: '#f2f4f6' })); hub.rotation.z = Math.PI / 2 + .15; hub.position.set(.06, .03, 0); can.add(hub);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.032, .017, .2, 24), realMat('plastic', { color: '#f2f4f6' })); hub.rotation.z = Math.PI / 2 - .15; hub.position.set(.06, .03, 0); can.add(hub);
     const canPort = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .05, 20), realMat('plasticTint', { color: '#1fb6a6' })); canPort.rotation.z = Math.PI / 2; canPort.position.set(-.06, .045, 0); can.add(canPort);
-    const wings = new THREE.Mesh(new THREE.BoxGeometry(.09, .008, .2), realMat('plasticTint', { color: '#1fb6a6' })); wings.position.set(.08, .012, 0); can.add(wings);
-    const film = new THREE.Mesh(new THREE.BoxGeometry(.34, .004, .3), realMat('glass', { color: '#dfe7ee', transmission: .35, roughness: .5, thickness: .01 })); film.position.set(.08, .02, 0); can.add(film);
+    const wings = new THREE.Mesh(new THREE.CapsuleGeometry(.032, .14, 6, 20), realMat('plasticTint', { color: '#1fb6a6' })); wings.rotation.x = Math.PI / 2; wings.scale.set(1, 1, .22); wings.position.set(.08, .016, 0); can.add(wings);
+    /* catéter fino que sale del conector y entra en la piel, hacia el codo */
+    { const tipG = new THREE.TubeGeometry(new THREE.LineCurve3(V(.15, .017, 0), V(.228, -.017, 0)), 8, .0065, 10), cat = new THREE.Mesh(tipG, realMat('plastic', { color: '#e8edf1' })); can.add(cat); }
+    /* apósito transparente: esquinas redondeadas, apoyado sobre la piel (rayo hacia abajo en cada punto), con marco más opaco */
+    { const rc = new THREE.Raycaster(), down = V(0, -1, 0), skinM = patient.userData.real, NR = 10, NA = 64, pts = [];
+      const drop = (x, z) => { rc.set(V(target.x + x, target.y + .5, target.z + z), down); const h = rc.intersectObject(skinM)[0]; return h && h.point.y > target.y - .12 ? h.point.y - target.y : null; };
+      for (let i = 0; i <= NR; i++) for (let j = 0; j < NA; j++) { const a = j / NA * Math.PI * 2, co = Math.cos(a), si = Math.sin(a), r = i / NR, x = .08 + r * .18 * Math.sign(co) * Math.abs(co) ** .5, z = r * .13 * Math.sign(si) * Math.abs(si) ** .5; pts.push(V(x, drop(x, z) ?? (i ? pts[(i - 1) * NA + j].y - .007 : 0), z)); }
+      for (const q of pts) q.y += .007;
+      const part = (i0, i1, mat) => { const pos = [], idx = []; for (let i = i0; i <= i1; i++) for (let j = 0; j < NA; j++) pos.push(pts[i * NA + j].x, pts[i * NA + j].y, pts[i * NA + j].z);
+        for (let i = 0; i < i1 - i0; i++) for (let j = 0; j < NA; j++) { const q = i * NA + j, w = i * NA + (j + 1) % NA; idx.push(q, w, q + NA, w, w + NA, q + NA); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.renderOrder = 3; can.add(m); };
+      const filmMat = (color, opacity) => new THREE.MeshPhysicalMaterial({ color, roughness: .25, clearcoat: .6, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+      part(0, NR - 1, filmMat('#eaf2f8', .16)); part(NR - 1, NR, filmMat('#f4f6f8', .72)); }
 
     c.label({ es: 'Bolsa', en: 'Bag' }, null, V(-.7, 2.9, .3), C.bag);
     c.label({ es: 'Cámara de goteo', en: 'Drip chamber' }, null, V(.7, 1.2, .2), C.drop);

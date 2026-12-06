@@ -76,7 +76,7 @@ createDemo({
     const thigh = new THREE.Group(), shank = new THREE.Group(), pivotT = new THREE.Group(), pivotS = new THREE.Group();
     pivotT.position.copy(K); pivotS.position.copy(K); leg.add(pivotT, pivotS); pivotT.add(thigh); pivotS.add(shank);
     thigh.position.copy(K).negate(); shank.position.copy(K).negate();
-    const mk = (parent, geo, color, real, ghost, opts) => { const m = holoMesh(geo, color, { real, realOpts: opts, ghost, opacity: .008, rim: .3, intensity: .6, edges: false }); parent.add(m); return m; };
+    const mk = (parent, geo, color, real, ghost, opts) => { const soft = real === 'muscle' ? { opacity: .006, rim: .22, intensity: .45, scan: 0 } : { opacity: .008, rim: .3, intensity: .6 }; /* músculo en rayos X: velo liso, sin rejilla de brillos */ const m = holoMesh(geo, color, { real, realOpts: opts, ghost: real === 'muscle' ? ghost * 2 : ghost, ...soft, edges: false }); parent.add(m); return m; };
     const bones = [mk(thigh, G.femur, C.bone, 'bone', .9)];
     const muscles = ['rectus', 'vlat', 'vmed', 'vint'].map((k) => mk(thigh, G[k], C.mus, 'muscle', .08));
     bones.push(mk(shank, G.tibia, C.bone, 'bone', .9), mk(shank, G.fibula, C.bone, 'bone', .9)); const tibA = mk(shank, G.tibAnt, C.mus, 'muscle', .08);

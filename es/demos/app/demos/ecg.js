@@ -1,5 +1,5 @@
 // Demo: El electrocardiograma de 12 derivaciones / The 12-lead ECG — paciente con piel, costillas y corazón reales (BodyParts3D)
-import { createDemo, THREE, pillowGeo, pillowMat, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang, glowMat } from '../core.js';
+import { createDemo, THREE, pillowGeo, pillowMat, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang, glowMat, xrayShell } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CEN = [0, -110, 1255], SC = 1 / 140;
@@ -130,8 +130,9 @@ createDemo({
     // ---- paciente en una camilla: boca arriba, cabeza a la izquierda ----
     const pt = new THREE.Group(); scene.add(pt);
     { const mL = new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)), mW = new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 1, 0), V(0, 0, -1)); pt.quaternion.setFromRotationMatrix(mW.multiply(mL.transpose())); }
-    const add = (geo, kind, opts, ghost, color = '#ffb38a', parent = pt) => { const m = holoMesh(geo, color, { real: kind, realOpts: opts, ghost, opacity: .012, rim: .4, intensity: .6, edges: false }); parent.add(m); return m; };
-    const skin = add(UB.geo.skin, 'skin', { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, .07);
+    const add = (geo, kind, opts, ghost, color = '#ffb38a', parent = pt) => { const m = holoMesh(geo, color, { real: kind, realOpts: opts, ghost, opacity: .012, rim: .4, intensity: .6, edges: false, noHolo: kind === 'skin' }); parent.add(m); return m; };
+    const skin = add(UB.geo.skin, 'skin', { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, .2);
+    xrayShell(skin, c.onFrame, { rim: .46 }); /* rayos X: una sola capa de piel con contorno */
     for (const k of ['ribsR', 'ribsL', 'sternum', 'spine']) add(TX.geo[k], 'bone', {}, .55, '#ffe9c7');
     { const CC = await loadPack('costal', { center: CEN, scale: SC }); for (const k of ['cartR', 'cartL']) add(CC.geo[k], 'cartilage', { color: '#bccac6', roughness: .55, clearcoat: .25 }, .5, '#e0f2f1'); add(CC.geo.sternumEnds, 'bone', {}, .55, '#ffe9c7'); }
     const heart = new THREE.Group(); pt.add(heart);
