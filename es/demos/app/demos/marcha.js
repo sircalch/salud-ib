@@ -120,6 +120,15 @@ createDemo({
       // detrás de la rodilla la mezcla es más ancha (pliegue redondeado)
       const kw = (y, z) => { const h = .14 + .18 * smooth(-.02, .22, K.z - z); return smooth(K.y - h, K.y + h, y); };
       // piel con skinning de tres segmentos (muslo, pierna, pie); cada pierna deforma su propia copia
+      /* planta del pie: el relieve del modelo se alisa (suavizado local en la cara inferior); el resto de la piel queda igual */
+      if (!SK.geo.shank.userData.soleSmooth) { SK.geo.shank.userData.soleSmooth = true; const g = SK.geo.shank, p = g.attributes.position, ix = g.index.array, q = (i) => Math.round(p.getX(i) * 3000) + ',' + Math.round(p.getY(i) * 3000) + ',' + Math.round(p.getZ(i) * 3000), id = new Map(), Wd = new Int32Array(p.count); let yMin = 1e9; for (let i = 0; i < p.count; i++) yMin = Math.min(yMin, p.getY(i));
+        for (let i = 0; i < p.count; i++) { const k = q(i); if (!id.has(k)) id.set(k, id.size); Wd[i] = id.get(k); }
+        const nb = Array.from({ length: id.size }, () => new Set()); for (let f = 0; f < ix.length; f += 3) for (let e = 0; e < 3; e++) { const a = Wd[ix[f + e]], b = Wd[ix[f + (e + 1) % 3]]; nb[a].add(b); nb[b].add(a); }
+        const rep = new Int32Array(id.size); for (let i = p.count - 1; i >= 0; i--) rep[Wd[i]] = i;
+        const wt = new Float32Array(id.size); for (let u = 0; u < id.size; u++) wt[u] = 1 - smooth(yMin + .03, yMin + .09, p.getY(rep[u]));
+        for (let it = 0; it < 14; it++) { const nx = new Float32Array(id.size * 3); for (let u = 0; u < id.size; u++) { const i = rep[u]; let x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (wt[u] > 0 && nb[u].size) { let sx = 0, sy = 0, sz = 0; for (const v of nb[u]) { const j = rep[v]; sx += p.getX(j); sy += p.getY(j); sz += p.getZ(j); } const n = nb[u].size, a = .6 * wt[u]; x += (sx / n - x) * a; y += (sy / n - y) * a; z += (sz / n - z) * a; } nx.set([x, y, z], u * 3); }
+          for (let i = 0; i < p.count; i++) p.setXYZ(i, nx[Wd[i] * 3], nx[Wd[i] * 3 + 1], nx[Wd[i] * 3 + 2]); }
+        p.needsUpdate = true; g.computeVertexNormals(); }
       const geos = ['thigh', 'shank'].map((k) => (mirror ? SK.geo[k].clone() : SK.geo[k]));
       const skins = geos.map((geo) => mk(leg, geo, '#ffb38a', 'skin', .1, { side: THREE.DoubleSide, color: '#b97860', bump: .08 }));
       const skinD = geos.map((geo) => { const pa = geo.attributes.position, b = Float32Array.from(pa.array), n = pa.count, w = new Float32Array(n * 3);

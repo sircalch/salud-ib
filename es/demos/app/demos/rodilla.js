@@ -79,6 +79,15 @@ createDemo({
     const mk = (parent, geo, color, real, ghost, opts) => { const soft = real === 'muscle' ? { opacity: .006, rim: .22, intensity: .45, scan: 0 } : { opacity: .008, rim: .3, intensity: .6 }; /* músculo en rayos X: velo liso, sin rejilla de brillos */ const m = holoMesh(geo, color, { real, realOpts: opts, ghost: real === 'muscle' ? ghost * 2 : ghost, ...soft, edges: false }); parent.add(m); return m; };
     const bones = [mk(thigh, G.femur, C.bone, 'bone', .9)];
     const muscles = ['rectus', 'vlat', 'vmed', 'vint'].map((k) => mk(thigh, G[k], C.mus, 'muscle', .08));
+    /* tibia: las rugosidades del modelo bajo la meseta (excrecencias puntiagudas) se alisan con un suavizado local; el resto del hueso queda igual */
+    { const g = G.tibia, p = g.attributes.position, ix = g.index.array, q = (i) => Math.round(p.getX(i) * 3000) + ',' + Math.round(p.getY(i) * 3000) + ',' + Math.round(p.getZ(i) * 3000), id = new Map(), W = new Int32Array(p.count);
+      for (let i = 0; i < p.count; i++) { const k = q(i); if (!id.has(k)) id.set(k, id.size); W[i] = id.get(k); }
+      const nb = Array.from({ length: id.size }, () => new Set()); for (let f = 0; f < ix.length; f += 3) for (let e = 0; e < 3; e++) { const a = W[ix[f + e]], b = W[ix[f + (e + 1) % 3]]; nb[a].add(b); nb[b].add(a); }
+      const rep = new Int32Array(id.size); for (let i = p.count - 1; i >= 0; i--) rep[W[i]] = i;
+      const wt = new Float32Array(id.size); for (let u = 0; u < id.size; u++) { const y = p.getY(rep[u]); wt[u] = smooth(-.46, -.38, y) * (1 - smooth(-.1, -.05, y)); }
+      for (let it = 0; it < 24; it++) { const nx = new Float32Array(id.size * 3); for (let u = 0; u < id.size; u++) { const i = rep[u]; let x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (wt[u] > 0 && nb[u].size) { let sx = 0, sy = 0, sz = 0; for (const v of nb[u]) { const j = rep[v]; sx += p.getX(j); sy += p.getY(j); sz += p.getZ(j); } const n = nb[u].size, a = .6 * wt[u]; x += (sx / n - x) * a; y += (sy / n - y) * a; z += (sz / n - z) * a; } nx.set([x, y, z], u * 3); }
+        for (let i = 0; i < p.count; i++) p.setXYZ(i, nx[W[i] * 3], nx[W[i] * 3 + 1], nx[W[i] * 3 + 2]); }
+      p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); }
     bones.push(mk(shank, G.tibia, C.bone, 'bone', .9), mk(shank, G.fibula, C.bone, 'bone', .9)); const tibA = mk(shank, G.tibAnt, C.mus, 'muscle', .08);
     bones.push(mk(shank, G.foot, C.bone, 'bone', .9));
     // músculos posteriores y mediales (dan volumen real a la pierna)
