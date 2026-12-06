@@ -1,5 +1,5 @@
 // Demo: El desfibrilador (DEA) / The defibrillator (AED) — paciente con piel, brazos, costillas y corazón reales (BodyParts3D) y un DEA modelado
-import { createDemo, THREE, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang, glowMat, xrayShell } from '../core.js';
+import { createDemo, THREE, holoMesh, gridFloor, loadPack, realMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang, glowMat, xrayShell, faceTint } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CEN = [0, -110, 1255], SC = 1 / 140;
@@ -134,7 +134,7 @@ createDemo({
     { const mL = new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)), mW = new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 1, 0), V(0, 0, -1)); pt.quaternion.setFromRotationMatrix(mW.multiply(mL.transpose())); }
     const add = (geo, kind, opts, ghost, color = '#ffb38a', parent = pt) => { const m = holoMesh(geo, color, { real: kind, realOpts: opts, ghost, opacity: .012, rim: .4, intensity: .6, edges: false, noHolo: kind === 'skin' }); parent.add(m); return m; };
     const skin = add(UB.geo.skin, 'skin', { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, .2);
-    xrayShell(skin, c.onFrame, { rim: .46 }); /* rayos X: una sola capa de piel con contorno */
+    faceTint(skin.userData.real.material, CEN, SC, 0); xrayShell(skin, c.onFrame, { rim: .46 }); /* rayos X: una sola capa de piel con contorno */
     // huesos, pulmones y corazón (visibles con rayos X)
     const thx = new THREE.Group(); pt.add(thx);
     const bend = ['ribsR', 'ribsL', 'sternum', 'lungR', 'lungL'].map((k) => TX.geo[k]); // se hunden con las compresiones, igual que la piel

@@ -245,6 +245,27 @@ export function xrayShell(g, onFrame, o = {}) {
   const rim = new THREE.Mesh(real.geometry, holoMat(o.color ?? '#ffc3a0', { opacity: .004, rim: o.rim ?? .42, power: 2.4, scan: 0, intensity: .7 })); rim.renderOrder = 7; g.add(rim);
   onFrame(() => { pre.visible = rim.visible = xray.k > .05; rim.material.uniforms.uRim.value = (o.rim ?? .42) * xray.k; rim.material.uniforms.uOpacity.value = .004 * xray.k; }); return g;
 }
+// Rostro: labios, cejas, párpados y fosas nasales como tinte suave sobre la piel real (sin geometría nueva). cen/sc: los de loadPack('body').
+export function faceTint(mat, cen, sc, dbg = 0) {
+  const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, NL = String.fromCharCode(10);
+  mat.onBeforeCompile = (sh, r) => { prev?.(sh, r);
+    sh.uniforms.uFC = { value: new THREE.Vector4(cen[0], cen[1], cen[2], sc) };
+    sh.vertexShader = 'varying vec3 vFm;' + NL + 'uniform vec4 uFC;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vFm = vec3(position.x / uFC.w + uFC.x, -position.z / uFC.w + uFC.y, position.y / uFC.w + uFC.z);');
+    sh.fragmentShader = 'varying vec3 vFm;' + NL + 'float ell(vec2 p, vec2 r) { return 1.0 - smoothstep(0.55, 1.0, length(p / r)); }' + NL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + NL + `
+      { vec3 m = vFm; float fr = 1.0 - smoothstep(-175.0, -150.0, m.y); fr *= step(1440.0, m.z) * (1.0 - step(1700.0, m.z)); float ax = abs(m.x);
+        float lips = ell(vec2(m.x, m.z - 1488.0), vec2(23.0, 7.5)) * fr;
+        float brow = ell(vec2(ax - 33.0, m.z - 1542.0), vec2(21.0, 4.5)) * fr;
+        float lid = ell(vec2(ax - 32.0, m.z - 1530.0), vec2(14.0, 2.4)) * fr;
+        float nos = ell(vec2(ax - 8.0, m.z - 1511.0), vec2(4.5, 3.0)) * fr;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.22, 0.22), lips * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.13, 0.09), brow * 0.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.17, 0.13), lid * 0.45);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.10, 0.08), nos * 0.25);
+        ${dbg > 2 ? 'float zl = step(mod(m.z, 20.0), 1.4); float zr = step(mod(m.z, 100.0), 2.2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0), zl * fr); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.0, 0.0), zr * fr); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 0.4, 1.0), step(abs(m.x - 32.0), 1.2) * fr); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 1.0, 0.0), step(abs(m.x), 1.2) * fr);' : ''}
+        ${dbg > 1 ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 1.0, 0.0), lips); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.0, 0.0), brow); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 0.3, 1.0), lid); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 1.0, 0.0), nos);' : ''} }`);
+  };
+  mat.customProgramCacheKey = () => (pk ? pk.call(mat) : '') + 'face' + dbg; mat.needsUpdate = true; return mat;
+}
 // Manga de tela ajustada a la piel real: anillos del contorno de la piel a lo largo de un eje, con holgura y dobladillo.
 // geo: geometría de la piel; p0: punto del eje; dir: dirección del eje (hacia donde sigue la manga);
 // from/to: tramo a cubrir sobre el eje; extra: cuánto se prolonga después de «to» (tapa cortes del modelo).

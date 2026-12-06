@@ -1,5 +1,5 @@
 // Demo: Dentro del ventilador / Inside the ventilator — pulmones reales (BodyParts3D) + ventilador mecánico simulado
-import { createDemo, THREE, pillowGeo, pillowMat, holoMesh, gridFloor, loadPack, realMat, pointsMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang, xrayShell } from '../core.js';
+import { createDemo, THREE, pillowGeo, pillowMat, holoMesh, gridFloor, loadPack, realMat, pointsMat, xray, BP3D_CREDIT, clamp, lerp, smooth, lang, xrayShell, faceTint } from '../core.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Modelo de un compartimento: Paw = PEEP + V/C + R·flujo (V en L, C en L/cmH2O, R en cmH2O·s/L)
@@ -85,7 +85,7 @@ createDemo({
     const lc = lungs.map((l) => l.userData.real.geometry.boundingSphere.center.clone());
     // piel real de todo el cuerpo (cabeza a cadera, con brazos)
     const skin = holoMesh(UB.geo.skin, '#ffb38a', { real: 'skin', realOpts: { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, ghost: .22, noHolo: true, edges: false }); torso.add(skin);
-    xrayShell(skin, c.onFrame, { rim: .46 });
+    faceTint(skin.userData.real.material, CEN, SC, 0); xrayShell(skin, c.onFrame, { rim: .46 });
     torso.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(skin.userData.real, true); torso.position.y = -bb.min.y + .12; torso.updateMatrixWorld(true);
     // cama, colchón, barandal y almohada
     const matt = new THREE.Mesh(new THREE.BoxGeometry(14, 1.0, 5.6), new THREE.MeshPhysicalMaterial({ color: '#9fadb8', roughness: .92, sheen: .25, sheenColor: new THREE.Color('#d5dde3') })); matt.position.set(.6, -.38, 0); matt.receiveShadow = true; scene.add(matt);
