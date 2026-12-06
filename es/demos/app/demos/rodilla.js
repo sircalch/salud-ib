@@ -178,12 +178,12 @@ createDemo({
       for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a2 = i * NA + j, b2 = i * NA + (j + 1) % NA; idx.push(a2, a2 + NA, b2, b2, a2 + NA, b2 + NA); /* caras hacia fuera */ }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, tendonMat); m.castShadow = true; leg.add(m); return m; };
-    const qt = tendon(.048, .03), pt = tendon(.032, .054, .2);
+    const qt = tendon(.05, .03, .1), pt = tendon(.032, .054, .2);
     /* tendón rotuliano: ancho en la rótula, afinado hacia la tibia, extremos hundidos en el hueso y fibras a lo largo */
     { const p = pt.geometry.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const j = i % 28, a2 = j / 28 * Math.PI * 2, t = p.getY(i) + .5, k = 1 - .13 * Math.max(0, Math.sin(a2 * 9 + Math.sin(t * 5) * .8)) - .1 * Math.pow(Math.abs(2 * t - 1), 4); col.set([k, k * .985, k * .96], i * 3); }
       pt.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3)); pt.material = tendonMat.clone(); pt.material.vertexColors = true; }
     // el tendón del cuádriceps se disuelve hacia arriba, donde se vuelve músculo: sin él no queda una placa cortada en el aire
-    { const p = qt.geometry.attributes.position, col = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) col.set([1, 1, 1, smooth(.04, .6, p.getY(i) + .5)], i * 4);
+    { const p = qt.geometry.attributes.position, col = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) { const a2 = (i % 28) / 28 * Math.PI * 2, k = 1 - .14 * Math.max(0, Math.sin(a2 * 9 + p.getY(i) * 4)); col.set([k, k * .985, k * .96, smooth(.04, .6, p.getY(i) + .5)], i * 4); }
       qt.geometry.setAttribute('color', new THREE.BufferAttribute(col, 4)); qt.material = tendonMat.clone(); qt.material.vertexColors = true; qt.material.transparent = true; qt.castShadow = false; }
     const place = (m, a, b) => { m.position.copy(a).lerp(b, .5); const d = b.clone().sub(a); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); };
     // flechas
