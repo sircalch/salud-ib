@@ -167,7 +167,7 @@ createDemo({
     const raPt = out(cen((p, h) => h > 1 && p.x < valvesCtr.x - .2), .75).add(V(0, .2, .3)), laPt = out(cen((p, h) => h > 1 && p.x > valvesCtr.x && p.z < valvesCtr.z), .6).add(V(0, .35, 0));
     const vPt = out(cen((p, h) => h > .25 && h < .6 && p.z > apex.z), .3).add(V(.9, 0, .6));
     const aoTop = V(0, -1e9, 0); { const pa = G.aorta.attributes.position; for (let i = 0; i < pa.count; i++) { tmp.fromBufferAttribute(pa, i); if (tmp.y > aoTop.y) aoTop.copy(tmp); } }
-    const paPt = G.pulmArtery.boundingBox.max.clone().setZ(G.pulmArtery.boundingSphere.center.z);
+    const paPt = V(.08, 1.12, .52); // punto visible del tronco pulmonar (la esquina de su caja quedaba en el aire)
     // Flujo sanguíneo por las cavidades (visible en rayos X), sincronizado con sístole y diástole
     const nearest = (geo, ref) => { const pa = geo.attributes.position, b = V(0, 0, 0); let d = 1e9; for (let i = 0; i < pa.count; i++) { tmp.fromBufferAttribute(pa, i); const e = tmp.distanceToSquared(ref); if (e < d) { d = e; b.copy(tmp); } } return b; };
     const raC = cen((p, h) => h > 1 && p.x < valvesCtr.x - .2), laC = cen((p, h) => h > 1 && p.x > valvesCtr.x && p.z < valvesCtr.z);

@@ -182,11 +182,11 @@ createDemo({
     const src = { red: LED_R, ir: LED_I };
 
     // Etiquetas
-    c.label({ es: 'LED roja', en: 'Red LED' }, '660 nm', V(-.1, 1.55, -.7), C.red);
-    c.label({ es: 'LED infrarroja', en: 'Infrared LED' }, '940 nm', V(1.55, 1.55, .7), C.ir);
+    c.label({ es: 'LED roja', en: 'Red LED' }, '660 nm', V(.3, 1.2, -.55), C.red);
+    c.label({ es: 'LED infrarroja', en: 'Infrared LED' }, '940 nm', V(1.35, 1.2, .55), C.ir);
     c.label({ es: 'Fotodetector', en: 'Photodetector' }, null, V(.75, -1.1, .4), C.det);
     c.label({ es: 'Arteria', en: 'Artery' }, { es: 'late', en: 'pulses' }, V(-1.2, -.25, .55), C.art);
-    c.label({ es: 'Pantalla', en: 'Display' }, null, V(.75, 1.75, 0), C.dev);
+    c.label({ es: 'Pantalla', en: 'Display' }, null, V(.75, 1.17, 0), C.dev);
     c.label({ es: 'Vena', en: 'Vein' }, { es: 'casi no late', en: 'barely pulses' }, V(-1.4, .3, -.5), C.vein);
 
     // Panel de pletismografía

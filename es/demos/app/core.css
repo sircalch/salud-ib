@@ -95,7 +95,8 @@ button{font:inherit;color:inherit}
 .quiz .foot{display:flex;justify-content:flex-end;gap:.5rem}
 .toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:15;border-radius:99px;padding:.45rem 1rem;font-weight:700;font-size:.85rem;transition:opacity .4s;opacity:0;pointer-events:none}
 .toast.show{opacity:1}
-.hint{position:fixed;right:14px;bottom:14px;z-index:8;font-size:.7rem;color:var(--mut);opacity:.8}
+.hint{position:fixed;right:14px;bottom:14px;z-index:8;font-size:.7rem;color:var(--mut);opacity:.8;text-shadow:0 1px 3px #000,0 0 8px #000;text-align:right;max-width:calc(50vw - 334px)}
+@media (max-width:1040px){.hint{display:none}} /* sin espacio junto al panel: el crédito queda en el menú */
 body.thumb .topbar,body.thumb .bottom,body.thumb .side,body.thumb #labels,body.thumb .hint,body.thumb .vignette{display:none}
 @media (max-width:760px){
  .side{top:72px;bottom:auto;left:14px;width:calc(100vw - 28px);padding:.45rem .6rem}

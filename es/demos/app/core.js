@@ -772,7 +772,7 @@ export function createDemo(cfg) {
   // HUD
   const top = el('div', 'topbar');
   const back = el('a', 'rbtn glass', '←'); back.href = cfg.backHref || '../'; back.setAttribute('aria-label', t(L.back)); back.title = t(L.back);
-  const pill = el('div', 'pill glass', `<button class="nav prev" type="button" aria-label="${t(L.prev)}">‹</button><span class="ic"></span><span class="tt"><b>${t(cfg.title)}</b><small></small></span><button class="nav next" type="button" aria-label="${t(L.next)}">›</button>`);
+  const pill = el('div', 'pill glass', `<button class="nav prev" type="button" aria-label="${t(L.prev)}">‹</button><span class="ic"></span><span class="tt"><b>${t(cfg.shortTitle && innerWidth < 640 ? cfg.shortTitle : cfg.title)}</b><small></small></span><button class="nav next" type="button" aria-label="${t(L.next)}">›</button>`);
   const tr = el('div', 'tr');
   const sbtn = el('button', 'rbtn glass', '♪'); sbtn.type = 'button'; sbtn.setAttribute('aria-pressed', 'false'); sbtn.setAttribute('aria-label', t(L.sound)); sbtn.title = t(L.sound);
   const mbtn = el('button', 'rbtn glass', '☰'); mbtn.type = 'button'; mbtn.setAttribute('aria-label', t(L.chapters)); mbtn.setAttribute('aria-expanded', 'false');
@@ -798,7 +798,7 @@ export function createDemo(cfg) {
   // Etiquetas 3D
   const labels = [];
   function label(name, detail, at, color = accent) {
-    const e = el('div', 'lbl glass', `<i class="d" style="background:${color};color:${color}"></i><b>${t(name)}</b>${detail ? `<span>${t(detail)}</span>` : ''}`);
+    const e = el('div', 'lbl glass hide', `<i class="d" style="background:${color};color:${color}"></i><b>${t(name)}</b>${detail ? `<span>${t(detail)}</span>` : ''}`);
     labelsLayer.appendChild(e); const L1 = { e, at, show: true, set(v) { this.show = v; } }; labels.push(L1); return L1;
   }
   const v3 = new THREE.Vector3();
