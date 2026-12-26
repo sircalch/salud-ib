@@ -262,7 +262,7 @@ createDemo({
     // ---- etiquetas ----
     const cuffTop = arm.localToWorld(pnt(upTh, 0, TH * 2, V(0, 0, 0)));
     c.label({ es: 'Brazalete', en: 'Cuff' }, { es: 'bolsa de aire', en: 'air bladder' }, cuffTop, '#8fb0ff'); // 0
-    c.label({ es: 'Manómetro', en: 'Gauge' }, 'mmHg', gauge, '#e8edf3'); // 1
+    const gTop = new THREE.Object3D(); gTop.position.set(0, GR * 1.08, .05); gauge.add(gTop); c.label({ es: 'Manómetro', en: 'Gauge' }, 'mmHg', gTop, '#e8edf3'); // 1 (arriba de la carátula, sin tapar la escala)
     c.label({ es: 'Pera', en: 'Bulb' }, { es: 'con válvula', en: 'with valve' }, bulb, '#c7ced6'); // 2
     c.label({ es: 'Estetoscopio', en: 'Stethoscope' }, { es: 'sobre la arteria', en: 'over the artery' }, steth, '#e8edf3'); // 3
     const artMid = new THREE.Object3D(); artMid.position.copy(ctr[Math.floor(u1 * 1.04)] || ctr[NS >> 1]); arm.add(artMid);

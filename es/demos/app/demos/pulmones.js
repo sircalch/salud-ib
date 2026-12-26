@@ -268,7 +268,7 @@ createDemo({
       trP.draw(mon.canvas.height * .35, mon.canvas.height * .45); trV.draw(mon.canvas.height * .32, mon.canvas.height * .92);
       mon.ctx.drawImage(vCan, 0, 0);
       mon.right.innerHTML = `<span style="color:#fbbf24">P</span> · <span style="color:#7dd3fc">V</span> · C ${S.C.toFixed(3)}`;
-      c.state.mV?.(Math.round(Math.max(0, vol))); c.state.mP?.(shownP.toFixed(1));
+      c.state.mV?.(Math.round(Math.max(0, vol))); c.state.mP?.((Math.round(shownP * 10) / 10 || 0).toFixed(1)); // sin «-0.0»
     });
   }
 });

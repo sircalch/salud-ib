@@ -803,7 +803,7 @@ export function createDemo(cfg) {
   }
   const v3 = new THREE.Vector3();
   function placeLabels() {
-    const w = innerWidth, h = innerHeight;
+    const w = innerWidth, h = innerHeight, sr = document.querySelector('.side')?.getBoundingClientRect(); // panel lateral
     for (const l of labels) {
       if (l.at.isObject3D) l.at.getWorldPosition(v3); else v3.copy(l.at);
       v3.project(camera); const vis = l.show && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
@@ -811,9 +811,10 @@ export function createDemo(cfg) {
       if (vis) {
         // mantener la etiqueta completa dentro de la pantalla (en móvil se salían por los bordes)
         if (!l.wid || ++l.wc > 60) { l.wid = l.e.offsetWidth; l.hgt = l.e.offsetHeight; l.wc = 0; }
-        const hw = l.wid / 2 + 6, x = Math.min(Math.max((v3.x * .5 + .5) * w, hw), Math.max(hw, w - hw));
-        const y = Math.max((-v3.y * .5 + .5) * h, 66 + l.hgt * 1.4);
-        vis_.push({ l, x, y, hw: l.wid / 2 + 3 });
+        const hw = l.wid / 2 + 6, x = Math.min(Math.max((v3.x * .5 + .5) * w + (l.right ? l.wid / 2 + 8 : 0), hw), Math.max(hw, w - hw)); // right: la etiqueta empieza junto al ancla
+        const y = Math.max((-v3.y * .5 + .5) * h + (l.right ? l.hgt * .9 : 0), 66 + l.hgt * 1.4);
+        let lx = x; if (w > 760 && sr && sr.width && x - l.wid / 2 < sr.right + 6 && y - l.hgt * 1.4 < sr.bottom + 4 && y - l.hgt * .4 > sr.top) lx = sr.right + 6 + l.wid / 2; // que el panel no la tape
+        vis_.push({ l, x: lx, y, hw: l.wid / 2 + 3 });
       }
     }
     // separar etiquetas que se enciman: de arriba abajo, la de abajo se recorre lo justo

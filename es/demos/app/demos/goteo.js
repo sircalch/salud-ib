@@ -212,8 +212,8 @@ createDemo({
       part(0, NR - 1, filmMat('#eaf2f8', .16)); part(NR - 1, NR, filmMat('#f4f6f8', .72)); }
 
     c.label({ es: 'Bolsa', en: 'Bag' }, null, V(-.7, 2.9, .3), C.bag);
-    c.label({ es: 'Cámara de goteo', en: 'Drip chamber' }, null, V(.7, 1.2, .2), C.drop);
-    c.label({ es: 'Pinza de rodillo', en: 'Roller clamp' }, { es: 'arrástrala', en: 'drag it' }, V(.75, -.05, .2), C.clamp);
+    c.label({ es: 'Cámara de goteo', en: 'Drip chamber' }, null, V(.19, 1.05, 0), C.drop).right = true;
+    c.label({ es: 'Pinza de rodillo', en: 'Roller clamp' }, { es: 'arrástrala', en: 'drag it' }, V(.2, -.05, 0), C.clamp).right = true;
     c.label({ es: 'Línea', en: 'Line' }, { es: 'a la vena', en: 'to the vein' }, V(1.4, -1.35, .5), C.line);
     c.label({ es: 'Cánula', en: 'Cannula' }, { es: 'en el antebrazo', en: 'in the forearm' }, target.clone().add(V(.1, .35, 0)), '#1fb6a6');
 
