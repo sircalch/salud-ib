@@ -724,7 +724,7 @@ export function createDemo(cfg) {
   camera.position.set(...cam0.pos);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = .07; controls.target.set(...cam0.target);
-  controls.minDistance = cfg.minDist ?? 1.2; controls.maxDistance = (cfg.maxDist ?? 18) * portraitK(); controls.enablePan = false; controls.rotateSpeed = .6;
+  controls.minDistance = cfg.minDist ?? 1.2; controls.maxDistance = (cfg.maxDist ?? 18) * (innerWidth < innerHeight ? 2.4 : portraitK()); controls.enablePan = false; controls.rotateSpeed = .6;
   controls.maxPolarAngle = Math.PI * .92;
   // multimuestreo 4× en el posprocesado: bordes suaves sin perder el brillo selectivo
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }));
@@ -744,7 +744,7 @@ export function createDemo(cfg) {
   if (cfg.floorY != null) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .38 })); sh.rotation.x = -Math.PI / 2; sh.position.y = cfg.floorY + .002; sh.receiveShadow = true; scene.add(sh); }
 
   function resize() {
-    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setSize(w, h, false); composer.setSize(w, h); controls.maxDistance = (cfg.maxDist ?? 18) * portraitK();
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setSize(w, h, false); composer.setSize(w, h); controls.maxDistance = (cfg.maxDist ?? 18) * (w < h ? 2.4 : portraitK());
     bloom.resolution.set(w / 2, h / 2); camera.aspect = w / h;
     // pantallas verticales: abrir el campo de visión para conservar el encuadre horizontal (con tope para no deformar)
     const f0 = cfg.fov ?? 40, asp = w / h, vf = 2 * Math.atan(Math.tan(f0 * Math.PI / 360) * Math.max(1, 1.2 / asp)) * 180 / Math.PI;
@@ -754,16 +754,18 @@ export function createDemo(cfg) {
 
   // Cámara animada
   // en pantallas muy verticales el campo de visión tiene tope; lo que falta se compensa alejando la cámara
-  function portraitK() {
+  function portraitK(wide) {
     const f0 = (cfg.fov ?? 40) * Math.PI / 360, asp = innerWidth / innerHeight; if (isThumb || !(asp > 0) || !Number.isFinite(asp)) return 1;
-    const want = Math.tan(f0) * Math.max(1, 1.2 / asp), got = Math.tan(Math.min(Math.atan(want), f0 * 1.45));
-    return Math.min(1.5, Math.max(1, want / got) ** .75);
+    const base = Math.tan(f0) * Math.max(1, 1.2 / asp), got = Math.tan(Math.min(Math.atan(base), f0 * 1.45));
+    // vistas generales anchas (paciente acostado): en vertical piden más aspecto con cam.wide
+    if (wide && asp < 1) return Math.min(2.4, Math.max(1, Math.tan(f0) * wide / asp / got));
+    return Math.min(1.5, Math.max(1, base / got) ** .75);
   }
   let fly = null;
-  function flyTo(pos, target, dur = 1.8) {
+  function flyTo(pos, target, dur = 1.8, wide) {
     if (!pos) return; const p0 = camera.position.clone(), t0 = controls.target.clone();
     const t1 = new THREE.Vector3(...(target || [t0.x, t0.y, t0.z])), p1 = new THREE.Vector3(...pos);
-    p1.sub(t1).multiplyScalar(portraitK()).add(t1);
+    p1.sub(t1).multiplyScalar(portraitK(wide)).add(t1);
     fly = { p0, t0, p1, t1, k: 0, dur: reduced ? .01 : dur };
   }
 
@@ -942,7 +944,7 @@ export function createDemo(cfg) {
     dashEl.innerHTML = ch.lines.map(() => '<i><b></b></i>').join('') + `<button class="pause" type="button" aria-label="${t(L.pause)}">${paused ? '▶' : '❚❚'}</button>`;
     dashEl.querySelector('.pause').onclick = (e) => { paused = !paused; e.currentTarget.textContent = paused ? '▶' : '❚❚'; };
     [...menu.querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-current', String(k === ci)));
-    if (ch.cam) flyTo(ch.cam.pos, ch.cam.target, ch.cam.dur);
+    if (ch.cam) { const pan = innerWidth < innerHeight && ch.cam.pan, mv = (a) => (pan && a ? a.map((v, i) => v + pan[i]) : a); flyTo(mv(ch.cam.pos), mv(ch.cam.target), ch.cam.dur, ch.cam.wide); } /* pan: corrimiento solo en pantallas verticales */
     showLabels(ch.labels ?? []);
     setX(ch.xray ?? cfg.xray ?? false);
     ui.clear(); cfg.action?.(ui, ctx, ci); ch.enter?.(ctx);

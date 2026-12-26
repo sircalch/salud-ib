@@ -237,7 +237,7 @@ createDemo({
     pt.add(cur); const curMat = cur.material;
     // ---- cámaras sobre la anatomía real ----
     { const chest = pt.localToWorld(L(20, -200, 1250)), w = (v) => v.toArray();
-      chapters[0].cam = { pos: w(chest.clone().add(V(-2.2, 5.0, 6.8))), target: w(chest.clone().add(V(-1.5, -1.0, .9))) };
+      chapters[0].cam = { pos: w(chest.clone().add(V(-2.2, 5.0, 6.8))), target: w(chest.clone().add(V(-1.5, -1.0, .9))), wide: 1.85, pan: [-.4, 0, -.05] };
       chapters[1].cam = { pos: w(chest.clone().add(V(.6, 4.3, .9))), target: w(chest.clone().add(V(0, -.5, -.45))) };
       chapters[2].cam = { pos: w(chest.clone().add(V(.5, 3.2, 2.6))), target: w(chest.clone().add(V(0, -.5, -.3))) };
       chapters[3].cam = { pos: w(chest.clone().add(V(-1.2, 4.6, 4.9))), target: w(chest.clone().add(V(-1.0, -.7, .7))) };

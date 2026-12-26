@@ -220,7 +220,7 @@ createDemo({
     const toLocal = (d) => V(d.x, -d.y, d.z);
     // ---- cámaras ----
     { const chest = pt.localToWorld(L(30, -200, 1240)), w = (v) => v.toArray();
-      chapters[0].cam = { pos: w(chest.clone().add(V(.4, 5.4, 9.0))), target: w(chest.clone().add(V(.2, -1.2, 2.2))) };
+      chapters[0].cam = { pos: w(chest.clone().add(V(.4, 5.4, 9.0))), target: w(chest.clone().add(V(.2, -1.2, 2.2))), wide: 1.35 };
       chapters[1].cam = { pos: w(chest.clone().add(V(1.3, 6.0, 2.4))), target: w(chest.clone().add(V(1.1, -.8, -.1))) };
       chapters[2].cam = { pos: w(chest.clone().add(V(.2, 3.2, 1.4))), target: w(chest.clone().add(V(0, -.3, -.35))) };
       chapters[3].cam = { pos: w(chest.clone().add(V(.6, 3.6, 3.0))), target: w(chest.clone().add(V(0, -.6, -.2))) };

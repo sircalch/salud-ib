@@ -15,7 +15,7 @@ function newTask(c) {
 }
 
 const chapters = [
-  { title: { es: 'El equipo', en: 'The kit' }, cam: { pos: [6.2, 3.4, 9.4], target: [1.5, -.3, -1.0] }, labels: [0, 1, 2, 3, 4],
+  { title: { es: 'El equipo', en: 'The kit' }, cam: { pos: [6.2, 3.4, 9.4], target: [1.5, -.3, -1.0], pan: [2.0, 0, -.9], wide: 1.5 }, labels: [0, 1, 2, 3, 4],
     lines: [
       { es: 'Una bolsa de solución, una cámara de goteo, una pinza de rodillo y la línea hacia la vena.', en: 'A bag of fluid, a drip chamber, a roller clamp and the line to the vein.' },
       { es: 'La gravedad empuja el líquido. La cámara te deja ver y contar cada gota.', en: 'Gravity drives the fluid. The chamber lets you see and count every drop.' },
