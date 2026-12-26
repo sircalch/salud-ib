@@ -168,7 +168,7 @@ createDemo({
     // ---- cámaras sobre la anatomía ----
     { const chest = torso.localToWorld(L(0, -150, 1290)), w = (v) => v.toArray(), vw = vent.localToWorld(V(0, 1.4, 0));
       chapters[0].cam = { pos: w(chest.clone().add(V(-.2, 5.4, 11.2))), target: w(chest.clone().add(V(-2.3, .1, 1.3))), pan: [1.3, 0, -.25], wide: 1.65 };
-      for (const k of [1, 2, 4]) chapters[k].cam = { pos: w(vw.clone().add(V(1.6, .6, 3.6))), target: w(vw.clone().add(V(.6, -.4, -.6))) };
+      for (const k of [1, 2, 4]) chapters[k].cam = { pos: w(vw.clone().add(V(1.5, 1.0, 5.3))), target: w(vw.clone().add(V(.1, -.4, -.6))) }; /* más atrás: la pantalla entera cabe también en ventanas casi cuadradas */
       chapters[3].cam = { pos: w(chest.clone().add(V(.8, 4.6, 4.0))), target: w(chest.clone().add(V(-.4, -.6, -.2))) };
       chapters[5].cam = chapters[0].cam; }
     // etiquetas

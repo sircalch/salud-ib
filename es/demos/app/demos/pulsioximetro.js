@@ -53,7 +53,7 @@ const QUIZ = [
 ];
 
 createDemo({
-  title: { es: 'La luz que mide el oxígeno', en: 'The light that measures oxygen' }, accent: '#ff4d6d', bg: '#06070b', bgTop: '#1d2330', fog: .045, exposure: .95,
+  title: { es: 'La luz que mide el oxígeno', en: 'The light that measures oxygen' }, shortTitle: { es: 'La luz que mide el oxígeno', en: 'Pulse oximeter' }, accent: '#ff4d6d', bg: '#06070b', bgTop: '#1d2330', fog: .045, exposure: .95,
   camera: chapters[0].cam, thumb: { pos: [3.4, 2.0, -3.9], target: [-.1, -.25, .4], chapter: 0 }, bloom: { strength: .55, radius: .4, threshold: .7 }, credit: BP3D_CREDIT, sources: { es: 'Calibración empírica aproximada SpO₂ ≈ 110 − 25·R y coeficientes de absorción didácticos.', en: 'Approximate empirical calibration SpO₂ ≈ 110 − 25·R and teaching absorption coefficients.' }, chapters,
   action(ui, c, ci) {
     c.state.mEst = ui.metric({ es: 'SpO₂ estimada', en: 'estimated SpO₂' }, '%');
@@ -182,11 +182,11 @@ createDemo({
     const src = { red: LED_R, ir: LED_I };
 
     // Etiquetas
-    c.label({ es: 'LED roja', en: 'Red LED' }, '660 nm', V(.3, 1.2, -.55), C.red);
-    c.label({ es: 'LED infrarroja', en: 'Infrared LED' }, '940 nm', V(1.35, 1.2, .55), C.ir);
-    c.label({ es: 'Fotodetector', en: 'Photodetector' }, null, V(.75, -1.1, .4), C.det);
+    c.label({ es: 'LED roja', en: 'Red LED' }, '660 nm', ledR, C.red);
+    c.label({ es: 'LED infrarroja', en: 'Infrared LED' }, '940 nm', ledI, C.ir);
+    c.label({ es: 'Fotodetector', en: 'Photodetector' }, null, det, C.det);
     c.label({ es: 'Arteria', en: 'Artery' }, { es: 'late', en: 'pulses' }, V(-1.2, -.25, .55), C.art);
-    c.label({ es: 'Pantalla', en: 'Display' }, null, V(.75, 1.17, 0), C.dev);
+    c.label({ es: 'Pantalla', en: 'Display' }, null, screen, C.dev);
     c.label({ es: 'Vena', en: 'Vein' }, { es: 'casi no late', en: 'barely pulses' }, V(-1.4, .3, -.5), C.vein);
 
     // Panel de pletismografía

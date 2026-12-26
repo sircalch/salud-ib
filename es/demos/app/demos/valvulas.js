@@ -23,7 +23,7 @@ const chapters = [
       { es: 'Tricúspide y mitral dejan pasar la sangre a los ventrículos. Pulmonar y aórtica la dejan salir.', en: 'Tricuspid and mitral let blood into the ventricles. Pulmonary and aortic let it out.' },
       { es: 'Solo dejan pasar la sangre en un sentido. Estas son válvulas reales de un atlas anatómico; la aórtica es una reconstrucción.', en: 'They only let blood flow one way. These are real valves from an anatomical atlas; the aortic one is a reconstruction.' }
     ], enter: (c) => { c.controls.autoRotate = true; c.controls.autoRotateSpeed = .35; }, exit: (c) => { c.controls.autoRotate = false; } },
-  { title: { es: 'Abren y cierran', en: 'Open and shut' }, cam: { pos: [.8, 1.1, 4.2], target: [.3, .5, 0] }, labels: [0, 1, 2, 3], xray: false,
+  { title: { es: 'Abren y cierran', en: 'Open and shut' }, cam: { pos: [.9, 1.3, 5.3], target: [.1, .25, 0] }, labels: [0, 1, 2, 3], xray: false,
     lines: [
       { es: 'Cuando los ventrículos se contraen, se cierran tricúspide y mitral: es el primer ruido, S1 («lub»).', en: 'When the ventricles contract, the tricuspid and mitral close: that is the first sound, S1 ("lub").' },
       { es: 'Al terminar la contracción se cierran la aórtica y la pulmonar: es el segundo ruido, S2 («dub»).', en: 'When contraction ends the aortic and pulmonary valves close: the second sound, S2 ("dub").' },
@@ -54,7 +54,7 @@ const QUIZ = [
 ];
 
 createDemo({
-  title: { es: 'Válvulas y ruidos del corazón', en: 'Heart valves and sounds' }, accent: '#ff6b81', bg: '#07060a', bgTop: '#2a1c22', bgMid: '#120c10', fog: .03, floorY: -2.4,
+  title: { es: 'Válvulas y ruidos del corazón', en: 'Heart valves and sounds' }, shortTitle: { es: 'Válvulas del corazón', en: 'Heart valves' }, accent: '#ff6b81', bg: '#07060a', bgTop: '#2a1c22', bgMid: '#120c10', fog: .03, floorY: -2.4,
   camera: chapters[0].cam, thumb: { pos: [1.0, .8, 5.4], target: [.2, .4, 0], chapter: 1 }, bloom: { strength: .22, radius: .4, threshold: .7 }, credit: BP3D_CREDIT, sources: { es: 'Focos de auscultación clásicos; ruidos y soplos sintetizados con fines educativos.', en: 'Classic auscultation areas; heart sounds and murmurs synthesized for teaching.' }, chapters,
   action(ui, c, ci) {
     c.state.mHR = ui.metric({ es: 'latidos/min', en: 'beats/min' }, '♥');
@@ -123,7 +123,7 @@ createDemo({
         cp.g.attributes.position.needsUpdate = true; cp.g.computeVertexNormals(); } };
     shapeCusps(0, false);
     // capítulo 2: vista desde la aorta hacia abajo (se ven las sigmoideas y, más abajo, mitral y tricúspide)
-    { const top = aoRoot.clone().addScaledVector(aoUp, 1.9).add(V(-.25, 0, 1.25)); /* desde delante: se ve dentro de la raíz aórtica abierta */ chapters[1].cam.pos = top.toArray(); chapters[1].cam.target = aoRoot.clone().addScaledVector(aoUp, -.35).toArray(); }
+    // capítulo 2: vista frontal cercana; desde arriba la aorta tapaba las cuatro válvulas
     // pared del seno aórtico (anillo translúcido) para dar contexto
     const sinus = new THREE.Mesh(new THREE.CylinderGeometry(AR * 1.05, AR * 1.08, AD * 1.4, 36, 1, true), realMat('artery', { color: '#c4978c', side: THREE.DoubleSide, clippingPlanes: [cut] })); sinus.position.y = -AD * .35; aoG.add(sinus);
     { const U = { uC: { value: pulmRoot.c }, uA: { value: pulmRoot.a }, uR: { value: pulmRoot.r } }, carve = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);

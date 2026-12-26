@@ -32,7 +32,7 @@ const chapters = [
       { es: 'Por eso, en la rehabilitación temprana de la rodilla suelen empezar con rangos pequeños.', en: 'That is why early knee rehab often starts with small ranges of motion.' },
       { es: 'Compara una minisentadilla con una sentadilla profunda: la carga en la rótula cambia mucho.', en: 'Compare a mini-squat with a deep squat: the load on the kneecap changes a lot.' },
       { es: 'Cada programa lo ajusta tu fisioterapeuta según tu caso.', en: 'Every programme is tailored by your physiotherapist to your case.' }
-    ], enter: () => { S.auto = false; } },
+    ], enter: () => { S.auto = false; S.target = 30; } }, // coincide con la opción marcada (30°)
   { title: { es: 'Ponte a prueba', en: 'Test yourself' }, cam: { pos: [4.2, .6, 5.6], target: [0, -.3, 0] }, labels: [], xray: false,
     lines: [{ es: 'Tres preguntas para cerrar.', en: 'Three questions to finish.' }], enter: (c) => { S.auto = true; setTimeout(() => c.chapter() === 4 && c.quiz(QUIZ), 900); } }
 ];
