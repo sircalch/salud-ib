@@ -31,7 +31,7 @@ const EMG = {
 };
 
 const chapters = [
-  { title: { es: 'El ciclo de la marcha', en: 'The gait cycle' }, cam: { pos: [10.8, .8, 5.2], target: [0, -.2, .3] }, labels: [0, 1, 2], xray: false,
+  { title: { es: 'El ciclo de la marcha', en: 'The gait cycle' }, cam: { pos: [10.8, .8, 5.2], target: [0, -.2, .3], wide: .95 }, labels: [0, 1, 2], xray: false,
     lines: [
       { es: 'Un ciclo de marcha va de un contacto del talón al siguiente contacto del mismo pie.', en: 'A gait cycle runs from one heel strike to the next heel strike of the same foot.' },
       { es: 'Cerca del 60 % del ciclo el pie está en el suelo (apoyo) y el 40 % restante en el aire (balanceo).', en: 'About 60% of the cycle the foot is on the ground (stance) and the other 40% in the air (swing).' },
@@ -55,13 +55,13 @@ const chapters = [
       { es: 'El cuádriceps frena la rodilla al apoyar; el tríceps sural (pantorrilla) empuja al final del apoyo.', en: 'The quadriceps brakes the knee at loading; the calf pushes at the end of stance.' },
       { es: 'El tibial anterior levanta el pie durante el balanceo para que no tropiece.', en: 'The tibialis anterior lifts the foot during swing so it does not trip.' }
     ] },
-  { title: { es: 'Más rápido', en: 'Faster' }, cam: { pos: [10.8, .8, 5.2], target: [0, -.2, .3] }, labels: [], xray: false,
+  { title: { es: 'Más rápido', en: 'Faster' }, cam: { pos: [10.8, .8, 5.2], target: [0, -.2, .3], wide: .95 }, labels: [], xray: false,
     lines: [
       { es: 'Mueve la cadencia: pasos por minuto. Una caminata cómoda ronda 100 a 115.', en: 'Change the cadence: steps per minute. A comfortable walk is around 100 to 115.' },
       { es: 'En fisioterapia se observan estas fases para detectar compensaciones y planear el tratamiento.', en: 'Physiotherapists watch these phases to spot compensations and plan treatment.' },
       { es: 'Curvas aproximadas de adultos sanos; cada persona camina distinto.', en: 'Approximate curves for healthy adults; everyone walks a little differently.' }
     ] },
-  { title: { es: 'Ponte a prueba', en: 'Test yourself' }, cam: { pos: [10.8, .8, 5.2], target: [0, -.2, .3] }, labels: [], xray: false,
+  { title: { es: 'Ponte a prueba', en: 'Test yourself' }, cam: { pos: [10.8, .8, 5.2], target: [0, -.2, .3], wide: .95 }, labels: [], xray: false,
     lines: [{ es: 'Tres preguntas para cerrar.', en: 'Three questions to finish.' }], enter: (c) => setTimeout(() => c.chapter() === 5 && c.quiz(QUIZ), 900) }
 ];
 const QUIZ = [
@@ -74,7 +74,7 @@ const QUIZ = [
 ];
 
 createDemo({
-  title: { es: 'Marcha paso a paso', en: 'Gait, step by step' }, accent: '#ffb020', bg: '#06080b', bgTop: '#1d2427', fog: .025, floorY: -4,
+  title: { es: 'Marcha paso a paso', en: 'Gait, step by step' }, shortTitle: { es: 'La marcha', en: 'Gait' }, accent: '#ffb020', bg: '#06080b', bgTop: '#1d2427', fog: .025, floorY: -4,
   camera: chapters[0].cam, thumb: { pos: [8.6, .7, 4.0], target: [0, .1, .3], chapter: 0 }, bloom: { strength: .6, radius: .4, threshold: .4 }, credit: BP3D_CREDIT, sources: { es: 'Ángulos y EMG aproximados de datos normativos (Perry y Burnfield, Gait Analysis, 2010; Winter, Biomechanics and Motor Control of Human Movement, 2009).', en: 'Angles and EMG approximated from normative data (Perry & Burnfield, Gait Analysis, 2010; Winter, Biomechanics and Motor Control of Human Movement, 2009).' }, chapters, minDist: 1.5, maxDist: 14,
   action(ui, c, ci) {
     c.state.mPh = ui.metric({ es: 'del ciclo', en: 'of the cycle' }, '%');

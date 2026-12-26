@@ -101,7 +101,7 @@ function gaugeTexture() {
 }
 
 createDemo({
-  title: { es: 'Tomar la presión arterial', en: 'Taking blood pressure' }, accent: '#5b8def', bg: '#07090d', bgTop: '#232a36', bgMid: '#10141b', fog: .028, floorY: -3, exposure: .92, envIntensity: .3,
+  title: { es: 'Tomar la presión arterial', en: 'Taking blood pressure' }, shortTitle: { es: 'Presión arterial', en: 'Blood pressure' }, accent: '#5b8def', bg: '#07090d', bgTop: '#232a36', bgMid: '#10141b', fog: .028, floorY: -3, exposure: .92, envIntensity: .3,
   camera: chapters[0].cam, bloom: { strength: .22, radius: .35, threshold: .9 }, thumb: { pos: [.2, 2.8, 6.4], target: [-.5, .4, 0], chapter: 2 }, minDist: 1.6, maxDist: 14,
   credit: BP3D_CREDIT, sources: { es: 'Técnica según guías AHA/ESH de medición de la presión arterial; ruidos de Korotkoff y oscilometría simulados con fines educativos.', en: 'Technique per AHA/ESH blood pressure measurement guidance; Korotkoff sounds and oscillometry simulated for teaching.' }, chapters,
   action(ui, c, ci) {

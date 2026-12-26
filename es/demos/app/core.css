@@ -145,3 +145,5 @@ body.thumb .topbar,body.thumb .bottom,body.thumb .side,body.thumb #labels,body.t
 .refs .lk a{color:var(--accent)}
 .refs .oa{color:#86efac;font-weight:700}
 .refs .note{margin:.8rem 0 0;font-size:.74rem;color:var(--mut)}
+@media (max-width:640px){.lbl{font-size:.62rem;padding:.2rem .48rem;gap:.3rem}.lbl span{display:none}.lbl .d{width:6px;height:6px}.side.tall canvas{height:128px !important}} /* celular: etiquetas compactas para no tapar el modelo */
+@media (max-width:760px){.toast{top:236px;width:max-content;max-width:86vw;border-radius:16px;text-align:center}} /* celular: el aviso bajo el monitor, no encima */

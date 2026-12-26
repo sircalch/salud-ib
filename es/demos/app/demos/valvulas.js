@@ -54,7 +54,7 @@ const QUIZ = [
 ];
 
 createDemo({
-  title: { es: 'Válvulas y ruidos del corazón', en: 'Heart valves and sounds' }, shortTitle: { es: 'Válvulas del corazón', en: 'Heart valves' }, accent: '#ff6b81', bg: '#07060a', bgTop: '#2a1c22', bgMid: '#120c10', fog: .03, floorY: -2.4,
+  title: { es: 'Válvulas y ruidos del corazón', en: 'Heart valves and sounds' }, shortTitle: { es: 'Las válvulas', en: 'Heart valves' }, accent: '#ff6b81', bg: '#07060a', bgTop: '#2a1c22', bgMid: '#120c10', fog: .03, floorY: -2.4,
   camera: chapters[0].cam, thumb: { pos: [1.0, .8, 5.4], target: [.2, .4, 0], chapter: 1 }, bloom: { strength: .22, radius: .4, threshold: .7 }, credit: BP3D_CREDIT, sources: { es: 'Focos de auscultación clásicos; ruidos y soplos sintetizados con fines educativos.', en: 'Classic auscultation areas; heart sounds and murmurs synthesized for teaching.' }, chapters,
   action(ui, c, ci) {
     c.state.mHR = ui.metric({ es: 'latidos/min', en: 'beats/min' }, '♥');

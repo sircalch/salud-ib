@@ -9,7 +9,7 @@ const LS = .42, D = .045; // m: longitud de pierna (rodilla-tobillo) y brazo del
 const forces = (th) => { const r = th * Math.PI / 180; const fq = .85 * LS * Math.sin(r / 2) / D; return { fq, pf: 2 * fq * Math.sin(r / 2) }; };
 
 const chapters = [
-  { title: { es: 'Huesos y palanca', en: 'Bones and a lever' }, cam: { pos: [4.7, 1.1, 6.2], target: [0, .3, 0] }, labels: [0, 1, 2, 3, 4], xray: false,
+  { title: { es: 'Huesos y palanca', en: 'Bones and a lever' }, cam: { pos: [4.7, 1.1, 6.2], target: [0, .3, 0], wide: 1, pan: [0, -.55, 0] }, labels: [0, 1, 2, 3, 4], xray: false,
     lines: [
       { es: 'Esta es una pierna humana real: músculos y huesos reconstruidos de imágenes médicas.', en: 'This is a real human leg: muscles and bones rebuilt from medical images.' },
       { es: 'El cuádriceps tira de la rótula, y la rótula tira de la tibia por el tendón rotuliano.', en: 'The quadriceps pulls on the kneecap, and the kneecap pulls on the tibia through the patellar tendon.' },
@@ -47,7 +47,7 @@ const QUIZ = [
 
 let angSlider;
 createDemo({
-  title: { es: 'La rodilla como palanca', en: 'The knee as a lever' }, accent: '#2dd4bf', bg: '#05080a', bgTop: '#1a2629', fog: .03, floorY: -2.25,
+  title: { es: 'La rodilla como palanca', en: 'The knee as a lever' }, shortTitle: { es: 'La rodilla', en: 'The knee' }, accent: '#2dd4bf', bg: '#05080a', bgTop: '#1a2629', fog: .03, floorY: -2.25,
   camera: chapters[0].cam, thumb: { pos: [2.7, .6, 2.7], target: [0, -.05, 0], chapter: 0 }, bloom: { strength: .3, radius: .4, threshold: .85 }, credit: BP3D_CREDIT, sources: { es: 'Modelo de palanca simplificado; brazo del tendón rotuliano ≈ 4.5 cm.', en: 'Simplified lever model; patellar tendon moment arm ≈ 4.5 cm.' }, chapters, minDist: 1.5,
   action(ui, c, ci) {
     c.state.mA = ui.metric({ es: 'flexión', en: 'knee bend' }, '°');

@@ -16,7 +16,7 @@ function ecgAt(ph, q, rhythm, time) {
 }
 
 const chapters = [
-  { title: { es: 'Conoce el corazón', en: 'Meet the heart' }, cam: { pos: [1.6, 1.0, 8.6], target: [0, .2, 0] }, labels: [0, 1, 2, 3, 4, 9], xray: false,
+  { title: { es: 'Conoce el corazón', en: 'Meet the heart' }, cam: { pos: [1.6, 1.0, 8.6], target: [0, .2, 0], wide: 1 }, labels: [0, 1, 2, 3, 4, 9], xray: false,
     lines: [
       { es: 'Este es un corazón humano real, reconstruido a partir de imágenes médicas. Gíralo con el dedo o el ratón.', en: 'This is a real human heart, rebuilt from medical images. Spin it with your finger or mouse.' },
       { es: 'Arriba, dos aurículas reciben la sangre. Abajo, dos ventrículos la empujan. Por fuera corren las arterias coronarias.', en: 'At the top, two atria take blood in. Below, two ventricles push it out. The coronary arteries run over the surface.' },
@@ -52,7 +52,7 @@ const chapters = [
       { es: 'En la fibrilación ventricular no hay bombeo útil: es un paro cardiaco y requiere desfibrilación inmediata.', en: 'In ventricular fibrillation there is no useful pumping: it is cardiac arrest and needs defibrillation at once.' },
       { es: 'Prueba cada ritmo. Es una simulación educativa: no sirve para diagnosticar.', en: 'Try each rhythm. This is an educational simulation, not a diagnostic tool.' }
     ], exit: () => { S.rhythm = 'sinus'; } },
-  { title: { es: 'Ponte a prueba', en: 'Test yourself' }, cam: { pos: [1.6, 1.0, 8.6], target: [0, .2, 0] }, labels: [], xray: false,
+  { title: { es: 'Ponte a prueba', en: 'Test yourself' }, cam: { pos: [1.6, 1.0, 8.6], target: [0, .2, 0], wide: 1 }, labels: [], xray: false,
     lines: [{ es: 'Tres preguntas para cerrar. Puedes repetir el quiz las veces que quieras.', en: 'Three questions to finish. Retake the quiz as often as you like.' }],
     enter: (c) => setTimeout(() => c.chapter() === 6 && c.quiz(QUIZ), 900) }
 ];
@@ -68,7 +68,7 @@ function slow(c, on) { c.timeScale = on ? .28 : 1; c.state.slowBtn?.setAttribute
 
 let defibBtn;
 createDemo({
-  title: { es: 'El corazón eléctrico', en: 'The electric heart' }, accent: '#ff6b81', bg: '#07060a', bgTop: '#2a1c22', bgMid: '#120c10', fog: .035, floorY: -2.0,
+  title: { es: 'El corazón eléctrico', en: 'The electric heart' }, shortTitle: { es: 'El corazón', en: 'The heart' }, accent: '#ff6b81', bg: '#07060a', bgTop: '#2a1c22', bgMid: '#120c10', fog: .035, floorY: -2.0,
   camera: chapters[0].cam, thumb: { pos: [1.2, .7, 6.4], target: [0, .2, 0], chapter: 0 }, bloom: { strength: .5, radius: .45, threshold: .5 }, credit: BP3D_CREDIT, sources: { es: 'Secuencia eléctrica cardiaca y ECG simplificados con fines didácticos.', en: 'Simplified cardiac electrical sequence and ECG for teaching.' }, chapters,
   action(ui, c, ci) {
     c.state.bpm = ui.metric({ es: 'latidos/min', en: 'beats/min' }, '♥');

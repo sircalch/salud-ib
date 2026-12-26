@@ -53,7 +53,7 @@ const QUIZ = [
 ];
 
 createDemo({
-  title: { es: 'La luz que mide el oxígeno', en: 'The light that measures oxygen' }, shortTitle: { es: 'La luz que mide el oxígeno', en: 'Pulse oximeter' }, accent: '#ff4d6d', bg: '#06070b', bgTop: '#1d2330', fog: .045, exposure: .95,
+  title: { es: 'La luz que mide el oxígeno', en: 'The light that measures oxygen' }, shortTitle: { es: 'Pulsioxímetro', en: 'Pulse oximeter' }, accent: '#ff4d6d', bg: '#06070b', bgTop: '#1d2330', fog: .045, exposure: .95,
   camera: chapters[0].cam, thumb: { pos: [3.4, 2.0, -3.9], target: [-.1, -.25, .4], chapter: 0 }, bloom: { strength: .55, radius: .4, threshold: .7 }, credit: BP3D_CREDIT, sources: { es: 'Calibración empírica aproximada SpO₂ ≈ 110 − 25·R y coeficientes de absorción didácticos.', en: 'Approximate empirical calibration SpO₂ ≈ 110 − 25·R and teaching absorption coefficients.' }, chapters,
   action(ui, c, ci) {
     c.state.mEst = ui.metric({ es: 'SpO₂ estimada', en: 'estimated SpO₂' }, '%');

@@ -758,6 +758,7 @@ export function createDemo(cfg) {
     const f0 = (cfg.fov ?? 40) * Math.PI / 360, asp = innerWidth / innerHeight; if (isThumb || !(asp > 0) || !Number.isFinite(asp)) return 1;
     const base = Math.tan(f0) * Math.max(1, 1.2 / asp), got = Math.tan(Math.min(Math.atan(base), f0 * 1.45));
     // vistas generales anchas (paciente acostado): en vertical piden más aspecto con cam.wide
+    if (wide <= 1 && asp < 1) return wide; // sujeto alto (pierna, corazón): en celular no hace falta alejarse
     if (wide && asp < 1) return Math.min(2.4, Math.max(1, Math.tan(f0) * wide / asp / got));
     return Math.min(1.5, Math.max(1, base / got) ** .75);
   }

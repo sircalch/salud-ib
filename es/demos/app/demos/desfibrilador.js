@@ -100,7 +100,7 @@ function faceTexture() {
 }
 
 createDemo({
-  title: { es: 'El desfibrilador (DEA)', en: 'The defibrillator (AED)' }, shortTitle: { es: 'El desfibrilador (DEA)', en: 'Defibrillator (AED)' }, accent: '#3ddc84', bg: '#07090b', bgTop: '#20262c', bgMid: '#0f1317', fog: .026, floorY: 0, exposure: .95, envIntensity: .3,
+  title: { es: 'El desfibrilador (DEA)', en: 'The defibrillator (AED)' }, shortTitle: { es: 'Desfibrilador', en: 'Defibrillator' }, accent: '#3ddc84', bg: '#07090b', bgTop: '#20262c', bgMid: '#0f1317', fog: .026, floorY: 0, exposure: .95, envIntensity: .3,
   camera: chapters[0].cam, thumb: { pos: [-1.6, 4.4, 5.6], target: [-.5, .5, 0], chapter: 3 }, minDist: 1.6, maxDist: 16,
   credit: BP3D_CREDIT, sources: { es: 'Secuencia según guías de reanimación (AHA/ERC); posición anterolateral de parches; ritmos y forma de onda bifásica simulados con fines educativos.', en: 'Sequence per resuscitation guidelines (AHA/ERC); anterolateral pad placement; rhythms and biphasic waveform simulated for teaching.' }, chapters,
   action(ui, c, ci) {

@@ -59,7 +59,7 @@ const QUIZ = [
 
 let openSlider;
 createDemo({
-  title: { es: 'Gota a gota', en: 'Drop by drop' }, accent: '#38bdf8', bg: '#05080c', bgTop: '#1c2433', fog: .03, floorY: -4.6, envIntensity: .35,
+  title: { es: 'Gota a gota', en: 'Drop by drop' }, shortTitle: { es: 'Gota a gota', en: 'Drip rate' }, accent: '#38bdf8', bg: '#05080c', bgTop: '#1c2433', fog: .03, floorY: -4.6, envIntensity: .35,
   camera: chapters[0].cam, thumb: { pos: [4.6, 1.0, 7.6], target: [1.0, .35, 0], chapter: 0 }, bloom: { strength: .22, radius: .35, threshold: .9 }, credit: BP3D_CREDIT, sources: { es: 'Fórmulas estándar: gotas/min = volumen × factor ÷ minutos; mL/h = volumen ÷ horas.', en: 'Standard formulas: drops/min = volume × factor ÷ minutes; mL/h = volume ÷ hours.' }, chapters,
   action(ui, c, ci) {
     c.state.mG = ui.metric({ es: 'gotas/min', en: 'drops/min' }, 'gtt'); c.state.mM = ui.metric({ es: 'mL por hora', en: 'mL per hour' }, 'mL/h');
