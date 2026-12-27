@@ -236,7 +236,7 @@ createDemo({
     const upTh = (() => { let best = 0, by = -1e9; for (let a = 0; a < 64; a++) { const th = a / 64 * Math.PI * 2; const p = arm.localToWorld(pnt(th, 0, 0, V(0, 0, 0))); if (p.y > by) { by = p.y; best = th; } } return best; })();
     const exitW = (h, dth) => arm.localToWorld(pnt(upTh + dth, h, TH + 2 * SC, V(0, 0, 0)));
     const tubeMat = realMat('rubber', { color: '#2a2f36', roughness: .5, clearcoat: .3 });
-    const mkTube = (pts, r = .042) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, r, 10), tubeMat); m.castShadow = true; scene.add(m); return m; };
+    const tubeMs = []; const mkTube = (pts, r = .042) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, r, 10), tubeMat); m.castShadow = true; scene.add(m); tubeMs.push(m); return m; };
     const eA = exitW(-W * .15, .25), eB = exitW(W * .1, .3);
     const tubeA = { pts: (() => { const n = nipple.getWorldPosition(V(0, 0, 0)); return [eA, eA.clone().add(V(-.08, .2, .34)), V(-1.03, 2.1, .74), V(-1.25, .95, 1.03), V(-1.5, .14, 1.22), V(-1.88, .09, 1.4), V(n.x, .16, n.z - .09), n]; })(), n: 2, r: .042 }; tubeA.m = mkTube(tubeA.pts);
     bulb.updateMatrixWorld(true); const vtip = bulb.localToWorld(V(0, .68, 0)), vin = bulb.localToWorld(V(0, 1.02, 0)).setY(.34); // el tubo entra por la boca de la válvula, en su mismo eje
@@ -322,6 +322,7 @@ createDemo({
     let pumpSq = 0;
     c.onFrame((dt, rdt) => {
       const ci = c.chapter(), e = eff(), hr = pat().hr, RR = 60 / hr, er = ERRORS[S.err];
+      { const ver = !(xray.k > .5 && (ci === 1 || ci === 3)); gauge.visible = bulb.visible = ver; for (const m of tubeMs) m.visible = ver; } // en rayos X no cruzan por delante de la arteria
       // presión del brazalete
       if (S.manual != null && ci === 3) S.P += (S.manual - S.P) * (1 - Math.exp(-rdt * 4));
       else if (S.auto) { const A2 = S.auto; A2.t += dt;

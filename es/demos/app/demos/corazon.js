@@ -125,14 +125,15 @@ createDemo({
     const wall = holoMesh(G.wall, C.vent, { real: 'muscle', ghost: .07, opacity: .015, rim: .5, power: 2.6, scan: .04, intensity: .8, edges: false });
     heart.add(wall);
     const add = (geo, color, real, opts = {}, ghost = .08) => { const m = holoMesh(geo, color, { real, realOpts: opts, ghost, opacity: .02, rim: .5, intensity: .8, edges: false }); heart.add(m); return m; };
-    add(G.coronary, C.aorta, 'artery', { color: '#932029' }, .05);
-    add(G.cardiacVeins, C.pulm, 'vein', { color: '#4b4f8a' }, .05);
+    const aside = []; // lo que se aparta en rayos X mientras se explica la vía eléctrica
+    aside.push(add(G.coronary, C.aorta, 'artery', { color: '#932029' }, .05));
+    aside.push(add(G.cardiacVeins, C.pulm, 'vein', { color: '#4b4f8a' }, .05));
     // vasos grandes: terminan en cortes limpios (borde de pared y luz oscura), antes de llegar al piso y sin extremos borrosos
-    const big = (geo, col, kind) => { const m = holoMesh(geo, kind === 'artery' ? C.aorta : C.pulm, { real: kind, realOpts: { color: col, vertexColors: true }, noHolo: true, ghost: .3, shadow: true }); heart.add(m); m.userData.real.material.side = THREE.DoubleSide; /* por dentro del vaso se ve pared, no un hueco */ return m; }; // sin holograma: en rayos X se ve el propio tejido translúcido
+    const big = (geo, col, kind) => { const m = holoMesh(geo, kind === 'artery' ? C.aorta : C.pulm, { real: kind, realOpts: { color: col, vertexColors: true }, noHolo: true, ghost: .3, shadow: true }); heart.add(m); aside.push(m); m.userData.real.material.side = THREE.DoubleSide; /* por dentro del vaso se ve pared, no un hueco */ return m; }; // sin holograma: en rayos X se ve el propio tejido translúcido
     cleanCutVessel(G.pulmArtery); cleanCutVessel(G.pulmVeins); G.pulmArtery = cutStumps(sinkPulmRoot(G.pulmArtery), { from: .9, len: 1.2, ends: PULM_ENDS, prune: true }); G.pulmVeins = cutStumps(G.pulmVeins, { from: .9, len: .93, prune: true });
     G.svc = cutStumps(G.svc, { planes: [new THREE.Plane(V(0, -1, 0), 1.76)] }); for (const k of ['aorta', 'ivc']) G[k] = cutStumps(G[k], { planes: [new THREE.Plane(V(0, 1, 0), 1.75)] });
     big(G.aorta, '#88363b', 'artery'); big(G.pulmArtery, '#3d4670', 'vein'); big(G.pulmVeins, '#7d3238', 'artery'); big(G.svc, '#363c64', 'vein'); big(G.ivc, '#363c64', 'vein');
-    add(G.valves, '#ffe3c4', 'cartilage', { color: '#9a6a60' }, .12);
+    aside.push(add(G.valves, '#ffe3c4', 'cartilage', { color: '#9a6a60' }, .12));
 
     // Sistema de conducción
     const elec = [], paths = [];
@@ -158,8 +159,8 @@ createDemo({
     const atrialIdx = []; for (let i = 0; i < nW; i += 7) if (hW[i] > 1.02) atrialIdx.push(i);
 
     // cámaras de capítulos ajustadas a las referencias reales
-    chapters[1].cam.target = SA.toArray(); chapters[1].cam.pos = SA.clone().add(V(-1.8, .9, 2.4)).toArray();
-    chapters[2].cam.target = AV.toArray(); chapters[2].cam.pos = AV.clone().add(V(-1.4, .5, 2.6)).toArray();
+    chapters[1].cam.target = SA.toArray(); chapters[1].cam.pos = SA.clone().add(V(-2.4, 1.2, 3.2)).toArray();
+    chapters[2].cam.target = AV.toArray(); chapters[2].cam.pos = AV.clone().add(V(-1.8, .65, 3.4)).toArray();
 
     // Etiquetas
     const cen = (f) => { const acc = V(0, 0, 0); let n = 0; for (let i = 0; i < nW; i += 3) { tmp.fromBufferAttribute(wallPos, i); if (f(tmp, hW[i])) { acc.add(tmp); n++; } } return acc.divideScalar(Math.max(n, 1)); };
@@ -225,6 +226,9 @@ createDemo({
     let beatFired = false, s2Fired = true, rrPrev = S.rr;
     c.onFrame((dt, rdt) => {
       const showE = xray.k > .08; elec.forEach((m) => (m.visible = showE));
+      const ci = c.chapter(), foco = (ci >= 1 && ci <= 3) || ci === 5; // capítulos del sistema de conducción
+      if (foco) for (const g2 of aside) { g2.userData.real.material.opacity *= 1 - .7 * xray.k; for (const h of g2.children) if (h !== g2.userData.real) h.visible = false; }
+      else for (const g2 of aside) for (const h of g2.children) if (h !== g2.userData.real) h.visible = xray.on;
       S.target = S.exercising ? 150 : 72; S.hr += clamp(S.target - S.hr, -12 * rdt, 20 * rdt);
       S.ph += dt; const q = clamp(S.rr / .85, .55, 1.2);
       if (S.rhythm !== 'vf' && S.ph >= S.rr) {
@@ -253,7 +257,7 @@ createDemo({
       // sangre: entra en diástole, espera en el ventrículo y sale en la sístole
       const pump = vf ? .05 : 1, hrK = S.hr / 72;
       for (const sd of sides) {
-        sd.pts.visible = showE; if (!showE) continue;
+        sd.pts.visible = showE && !foco; if (!showE) continue;
         const a = sd.geo.attributes.position;
         sd.p.forEach((q, i) => {
           if (!q.out) { q.u = Math.min(1, q.u + dt * (sys > .05 ? .08 : .55) * hrK * pump * (.7 + .6 * ((i * 37) % 10) / 10)); if (q.u >= 1 && sys > .3) { q.out = true; q.u = 0; } }
