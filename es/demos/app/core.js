@@ -148,9 +148,42 @@ export async function loadPack(name, o = {}) {
         g.setAttribute('position', new THREE.BufferAttribute(cat(pos, xp), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cat(nor, xn), 3)); g.setAttribute('uv', new THREE.BufferAttribute(cat(uv, xu), 2)); g.setIndex(new THREE.BufferAttribute(ni, 1)); }
       else g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } else g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     if (name === 'body' && key === 'skin') taubinSmooth(g, 12); // piel del cuerpo sin facetas al acercarse
-    out.geo[key] = g;
+    out.geo[key] = name === 'body' && key === 'skin' ? refineHead(g, s, c) : g;
   }
   return out;
+}
+
+// Cabeza y cuello del cuerpo: parte cada arista (~7 mm) a la mitad siguiendo la curvatura, para que de cerca no se vean facetas,
+// y levanta unos milímetros la zona del cabello. Los triángulos vecinos se parten a juego para no abrir grietas.
+export const hairLine = (y) => y < -165 ? 1600 : y < -110 ? 1600 + (y + 165) / 55 * -45 : y < -55 ? 1555 : 1555 - Math.min(1, (y + 55) / 55) * 65; // altura (mm) donde empieza el cabello, según adelante/atrás
+function refineHead(g, s, c) {
+  const P0 = g.attributes.position, weld = new Map(), pos = [], map = new Int32Array(P0.count);
+  for (let i = 0; i < P0.count; i++) { const k = Math.round(P0.getX(i) * 1e4) + ',' + Math.round(P0.getY(i) * 1e4) + ',' + Math.round(P0.getZ(i) * 1e4); let j = weld.get(k); if (j === undefined) { j = pos.length / 3; weld.set(k, j); pos.push(P0.getX(i), P0.getY(i), P0.getZ(i)); } map[i] = j; }
+  const src = g.index.array, ix = []; for (let f = 0; f < src.length; f += 3) { const a = map[src[f]], b2 = map[src[f + 1]], d = map[src[f + 2]]; if (a !== b2 && b2 !== d && d !== a) ix.push(a, b2, d); }
+  const nb = new THREE.BufferGeometry(); nb.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); nb.setIndex(ix); nb.computeVertexNormals(); const N = nb.attributes.normal.array;
+  const yMin = (1420 - c[2]) * s, mids = new Map(), key = (a, b2) => a < b2 ? a * 1e6 + b2 : b2 * 1e6 + a;
+  const mid = (a, b2) => { const k = key(a, b2); let m = mids.get(k); if (m !== undefined) return m;
+    const q = [0, 1, 2].map((i) => (pos[a * 3 + i] + pos[b2 * 3 + i]) / 2), out = q.slice();
+    for (const v of [a, b2]) { let d = 0; for (let i = 0; i < 3; i++) d += (q[i] - pos[v * 3 + i]) * N[v * 3 + i]; for (let i = 0; i < 3; i++) out[i] -= .375 * d * N[v * 3 + i]; } // hacia los planos tangentes de los extremos
+    m = pos.length / 3; pos.push(...out); mids.set(k, m); return m; };
+  for (let f = 0; f < ix.length; f += 3) { const t = [ix[f], ix[f + 1], ix[f + 2]]; if (t.every((v) => pos[v * 3 + 1] > yMin)) for (let k = 0; k < 3; k++) mid(t[k], t[(k + 1) % 3]); }
+  const out = [];
+  for (let f = 0; f < ix.length; f += 3) {
+    let t = [ix[f], ix[f + 1], ix[f + 2]], m = [0, 1, 2].map((k) => mids.get(key(t[k], t[(k + 1) % 3]))); const n = m.filter((v) => v !== undefined).length;
+    if (n === 0) { out.push(...t); continue; }
+    for (let r = 0; r < 3; r++) { if ((n === 1 && m[0] !== undefined) || (n === 2 && m[2] === undefined) || n === 3) break; t = [t[1], t[2], t[0]]; m = [m[1], m[2], m[0]]; }
+    const [a, b2, d] = t, [ab, bd, da] = m;
+    if (n === 1) out.push(a, ab, d, ab, b2, d);
+    else if (n === 2) out.push(ab, b2, bd, a, ab, bd, a, bd, d);
+    else out.push(a, ab, da, ab, b2, bd, da, bd, d, ab, bd, da);
+  }
+  const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ng.setIndex(out); taubinSmooth(ng, 3); ng.computeVertexNormals();
+  const p = ng.attributes.position, nr = ng.attributes.normal; // grosor del cabello
+  for (let i = 0; i < p.count; i++) { const y = -p.getZ(i) / s + c[1], z = p.getY(i) / s + c[2], k = Math.min(1, Math.max(0, (z - hairLine(y)) / 14)) * 4.5 * s; if (k > 0) p.setXYZ(i, p.getX(i) + nr.getX(i) * k, p.getY(i) + nr.getY(i) * k, p.getZ(i) + nr.getZ(i) * k);
+    const ex = (Math.abs(p.getX(i) / s + c[0]) - 32) / 13, ez = (z - 1525) / 8, lidK = y < -150 ? Math.max(0, 1 - ex * ex - ez * ez) * 3.5 * s : 0; if (lidK > 0) p.setZ(i, p.getZ(i) + lidK); }
+  ng.computeVertexNormals(); ng.computeBoundingBox(); ng.computeBoundingSphere();
+  const ctr = ng.boundingSphere.center, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const dx = p.getX(i) - ctr.x, dy = p.getY(i) - ctr.y, dz = p.getZ(i) - ctr.z, r = Math.hypot(dx, dy, dz) || 1; uv[i * 2] = Math.atan2(dz, dx) / (2 * Math.PI) + .5; uv[i * 2 + 1] = Math.acos(dy / r) / Math.PI; }
+  ng.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return ng;
 }
 
 // ---------- materiales realistas ----------
@@ -251,15 +284,28 @@ export function faceTint(mat, cen, sc, dbg = 0) {
   mat.onBeforeCompile = (sh, r) => { prev?.(sh, r);
     sh.uniforms.uFC = { value: new THREE.Vector4(cen[0], cen[1], cen[2], sc) };
     sh.vertexShader = 'varying vec3 vFm;' + NL + 'uniform vec4 uFC;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + ' vFm = vec3(position.x / uFC.w + uFC.x, -position.z / uFC.w + uFC.y, position.y / uFC.w + uFC.z);');
-    sh.fragmentShader = 'varying vec3 vFm;' + NL + 'float ell(vec2 p, vec2 r) { return 1.0 - smoothstep(0.55, 1.0, length(p / r)); }' + NL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + NL + `
+    sh.fragmentShader = 'varying vec3 vFm;' + NL + 'float ell(vec2 p, vec2 r) { return 1.0 - smoothstep(0.55, 1.0, length(p / r)); }' + NL + 'float hN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec3(1.0, 57.0, 113.0)); vec4 a = fract(sin(h) * 43758.5453), b = fract(sin(h + 113.0) * 43758.5453); vec4 m = mix(a, b, f.z); return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y); }' + NL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + NL + `
       { vec3 m = vFm; float fr = 1.0 - smoothstep(-175.0, -150.0, m.y); fr *= step(1440.0, m.z) * (1.0 - step(1700.0, m.z)); float ax = abs(m.x);
-        float lips = ell(vec2(m.x, m.z - 1488.0), vec2(23.0, 7.5)) * fr;
+        float lips = ell(vec2(m.x, m.z - 1472.0), vec2(25.0, 9.5)) * fr;
         float brow = ell(vec2(ax - 33.0, m.z - 1542.0), vec2(21.0, 4.5)) * fr;
-        float lid = ell(vec2(ax - 32.0, m.z - 1530.0), vec2(14.0, 2.4)) * fr;
-        float nos = ell(vec2(ax - 8.0, m.z - 1511.0), vec2(4.5, 3.0)) * fr;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.22, 0.22), lips * 0.7);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.13, 0.09), brow * 0.6);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.17, 0.13), lid * 0.45);
+        float lid = ell(vec2(ax - 32.0, m.z - 1524.0 - 3.0 * (ax - 32.0) * (ax - 32.0) / 225.0), vec2(16.0, 1.9)) * fr; /* línea de pestañas: ojo cerrado */
+        float nos = ell(vec2(ax - 8.0, m.z - 1489.0), vec2(4.5, 2.6)) * fr;
+        float head = smoothstep(1410.0, 1450.0, m.z);
+        // tono desigual, como piel real: manchas amplias y grano fino; mejillas, nariz y orejas más rosadas
+        diffuseColor.rgb *= 0.955 + 0.06 * hN(m / 22.0) + 0.03 * hN(m / 4.0);
+        float warm = max(max(ell(vec2(ax - 40.0, m.z - 1508.0), vec2(30.0, 24.0)), ell(vec2(m.x, m.z - 1497.0), vec2(17.0, 14.0))) * fr, smoothstep(62.0, 72.0, ax) * head * (1.0 - step(1560.0, m.z)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 0.84, 0.82), warm * 0.55);
+        float beard = (1.0 - smoothstep(-175.0, -150.0, m.y)) * head * (1.0 - smoothstep(1476.0, 1496.0, m.z)) * step(1430.0, m.z) * (1.0 - ell(vec2(m.x, m.z - 1472.0), vec2(29.0, 13.0)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.15, 0.13), beard * smoothstep(0.35, 0.85, hN(m / 1.6)) * 0.3);
+        // cabello corto: línea de nacimiento irregular y mechones
+        float hy = m.y, hl = hy < -165.0 ? 1600.0 : hy < -110.0 ? 1600.0 - (hy + 165.0) / 55.0 * 45.0 : hy < -55.0 ? 1555.0 : 1555.0 - min(1.0, (hy + 55.0) / 55.0) * 65.0;
+        float hair = smoothstep(-5.0, 7.0, m.z - hl + (hN(m / 6.0) - 0.5) * 9.0 + (hN(m / 2.0) - 0.5) * 5.0) * head;
+        float strand = hN(vec3(m.x / 1.3, m.y / 5.0, m.z / 2.2));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.030, 0.018, 0.012), vec3(0.150, 0.092, 0.055), strand), hair * 0.95);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.17, 0.17), lips * 0.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.08, 0.05), brow * (0.55 + 0.35 * hN(vec3(m.x / 1.2, m.y / 4.0, m.z / 1.6))));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.09, 0.06), lid * 0.75);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.07, 0.07), ell(vec2(m.x, m.z - 1472.0), vec2(22.0, 1.5)) * fr * 0.75); // entre los labios
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.10, 0.08), nos * 0.25);
         ${dbg > 2 ? 'float zl = step(mod(m.z, 20.0), 1.4); float zr = step(mod(m.z, 100.0), 2.2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0), zl * fr); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.0, 0.0), zr * fr); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 0.4, 1.0), step(abs(m.x - 32.0), 1.2) * fr); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 1.0, 0.0), step(abs(m.x), 1.2) * fr);' : ''}
         ${dbg > 1 ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 1.0, 0.0), lips); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.0, 0.0), brow); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 0.3, 1.0), lid); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 1.0, 0.0), nos);' : ''} }`);

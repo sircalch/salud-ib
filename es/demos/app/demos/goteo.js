@@ -1,5 +1,5 @@
 // Demo: Gota a gota / Drop by drop
-import { createDemo, THREE, pillowGeo, pillowMat, holoMesh, holoMat, glowMat, pointsMat, gridFloor, realMat, loadPack, BP3D_CREDIT, clamp, lerp, smooth, lang } from '../core.js';
+import { createDemo, THREE, pillowGeo, pillowMat, holoMesh, holoMat, glowMat, pointsMat, gridFloor, realMat, loadPack, BP3D_CREDIT, clamp, lerp, smooth, lang, faceTint } from '../core.js';
 
 const C = { bag: '#8fe3ff', fluid: '#38bdf8', drop: '#bff4ff', pole: '#94a3b8', clamp: '#facc15', line: '#7dd3fc' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -162,7 +162,7 @@ createDemo({
     let siteL = null; { const yL = Lg(0, 0, 885).y; let best = -1e9; for (let i = 0; i < bsp.count; i++) { tv.fromBufferAttribute(bsp, i); if (Math.abs(tv.y - yL) > 8 * SCg || tv.x < 205 * SCg) continue; if (tv.z > best) { best = tv.z; siteL = tv.clone(); } } }
     const target = V(2.45, -1.3, -1.15);
     pt.updateMatrixWorld(true); { const w0 = pt.localToWorld(siteL.clone()); pt.position.copy(target).sub(w0); } pt.updateMatrixWorld(true);
-    const patient = holoMesh(bodyGeo, '#ffb38a', { real: 'skin', realOpts: { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, opacity: .015, rim: .35, intensity: .6, edges: false }); pt.add(patient); pt.updateMatrixWorld(true);
+    const patient = holoMesh(bodyGeo, '#ffb38a', { real: 'skin', realOpts: { side: THREE.DoubleSide, clearcoat: .04, roughness: .62, sheen: .45 }, opacity: .015, rim: .35, intensity: .6, edges: false }); pt.add(patient); faceTint(patient.userData.real.material, CEN, SCg, 0); pt.updateMatrixWorld(true);
     const bbx = new THREE.Box3().setFromObject(patient.userData.real, true); const bedTop = bbx.min.y - .01, bodyZ = pt.localToWorld(Lg(0, -110, 1100)).z;
     // cama: colchón con sábana, base y patas hasta el piso
     const ab = { min: { x: bbx.min.x - 3.2 }, max: { x: bbx.max.x + .5 } };
