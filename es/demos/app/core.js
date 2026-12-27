@@ -930,8 +930,9 @@ export function createDemo(cfg) {
       const q = questions[i];
       quizEl.innerHTML = `<div class="k">${lang === 'en' ? 'Quiz' : 'Ponte a prueba'} · ${i + 1}/${questions.length}</div><h2>${t(q.q)}</h2><div class="opts"></div><p class="fb" aria-live="polite"></p><div class="foot"></div>`;
       const opts = quizEl.querySelector('.opts'), fb = quizEl.querySelector('.fb'), foot = quizEl.querySelector('.foot');
-      q.o.forEach((o, j) => { const b = el('button', 'opt', t(o)); b.type = 'button'; b.onclick = () => {
-        [...opts.children].forEach((x, k) => { x.disabled = true; if (k === q.a) x.classList.add('ok'); });
+      const order = q.o.map((_, k) => k); for (let k = order.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [order[k], order[r]] = [order[r], order[k]]; } // orden al azar: la correcta no se adivina por su lugar
+      order.forEach((j) => { const b = el('button', 'opt', t(q.o[j])); b.type = 'button'; b.onclick = () => {
+        [...opts.children].forEach((x, k) => { x.disabled = true; if (order[k] === q.a) x.classList.add('ok'); });
         if (j === q.a) { score++; sound.beep(990, .12); } else { b.classList.add('bad'); sound.beep(220, .2, 'square', .03); }
         fb.textContent = (j === q.a ? (lang === 'en' ? 'Right. ' : 'Correcto. ') : (lang === 'en' ? 'Not quite. ' : 'No exactamente. ')) + t(q.e);
         const n = el('button', 'abtn', i < questions.length - 1 ? (lang === 'en' ? 'Next' : 'Siguiente') : (lang === 'en' ? 'See score' : 'Ver resultado')); n.type = 'button';

@@ -82,3 +82,14 @@ a.card:hover .thumb img{transform:scale(1.05)}
 .refs-bp{font-size:.85rem;color:var(--muted);margin:1rem 0 0}
 .refs-list summary span{flex:1}
 .refs-link{display:inline-block;margin:.2rem 0 1.4rem;font-weight:800;color:var(--ink);text-decoration-color:var(--orange);text-underline-offset:4px}
+/* instrumentación biomédica */
+.instr-sec{margin-bottom:4rem}
+.instr-sec h2{font-family:var(--display);font-size:clamp(1.6rem,3vw,2.2rem);letter-spacing:-.02em;margin:0 0 .4rem}
+.instr-sec .lede{max-width:62ch;color:var(--muted);margin:0 0 1.4rem}
+.instr{list-style:none;margin:0;padding:0;display:grid;gap:1.2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.instr li{background:#fff;border:3px solid var(--ink);border-radius:20px;padding:1.1rem 1.2rem;display:flex;flex-direction:column}
+.instr h3{font-family:var(--display);font-size:1.08rem;margin:0 0 .6rem}
+.instr dl{margin:0 0 .8rem}
+.instr dt{font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:.55rem}
+.instr dd{margin:.1rem 0 0;font-size:.94rem;line-height:1.45}
+.instr a{margin-top:auto;font-weight:800;color:var(--ink);text-decoration-color:var(--orange);text-underline-offset:4px}
