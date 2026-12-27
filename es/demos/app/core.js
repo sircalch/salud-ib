@@ -969,7 +969,7 @@ export function createDemo(cfg) {
   function nextDemoLink() {
     if (refs.length) { const b = el('button', 'abtn refs-btn', lang === 'en' ? 'Further reading' : 'Para saber más'); b.type = 'button'; b.onclick = openRefs; action.appendChild(b); }
     const slug = location.pathname.split('/').filter(Boolean).pop(); const i = ORDER.findIndex((o) => o.includes(slug)); if (i < 0) return;
-    const nx = ORDER[(i + 1) % ORDER.length], a = el('a', 'abtn next-demo', `${lang === 'en' ? 'Next demo' : 'Siguiente demo'}: ${TITLES[nx[0]][lang === 'en' ? 1 : 0]} →`);
+    const nx = ORDER[(i + 1) % ORDER.length], a = el('a', 'abtn next-demo', `${lang === 'en' ? 'Next demo' : 'Siguiente demo'}: ${TITLES[nx[0]][lang === 'en' ? 1 : 0]}\u00a0→`);
     a.href = `../${lang === 'en' ? nx[1] : nx[0]}/`; action.appendChild(a);
     if (!document.querySelector('link[rel=prefetch]')) { const pf = document.createElement('link'); pf.rel = 'prefetch'; pf.href = a.href; document.head.appendChild(pf); }
   }
@@ -987,7 +987,7 @@ export function createDemo(cfg) {
     const prev = chapters[ci]; prev?.exit?.(ctx); closeQuiz();
     ci = n; li = 0; lineT = 0; const ch = chapters[ci];
     labEl.textContent = `${t(L.chapter)} ${ci + 1} · ${t(ch.title)}`;
-    pill.querySelector('small').textContent = `${ci + 1} / ${chapters.length} · ${t(ch.title)}`;
+    pill.querySelector('small').textContent = `${ci + 1} / ${chapters.length}` + (innerWidth < 640 ? '' : ` · ${t(ch.title)}`); // en celular el título ya va en la tarjeta de abajo
     pill.querySelector('.prev').disabled = ci === 0; pill.querySelector('.next').disabled = ci === chapters.length - 1;
     dashEl.innerHTML = ch.lines.map(() => '<i><b></b></i>').join('') + `<button class="pause" type="button" aria-label="${t(L.pause)}">${paused ? '▶' : '❚❚'}</button>`;
     dashEl.querySelector('.pause').onclick = (e) => { paused = !paused; e.currentTarget.textContent = paused ? '▶' : '❚❚'; };
